@@ -28,48 +28,56 @@ function activate(context) {
       { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true });
     const nonce = crypto.randomBytes(16).toString('hex');
     const resource = name => panel.webview.asWebviewUri(vscode.Uri.joinPath(media, name));
-    panel.webview.html = `<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${panel.webview.cspSource}; script-src 'nonce-${nonce}';"><link rel="stylesheet" href="${resource('map.css')}"><link rel="stylesheet" href="${resource('bmode.css')}"><link rel="stylesheet" href="${resource('natural_language/a-view.css')}"></head><body>
-      <header><div><b>knitcode</b></div><div class="header-actions"><button id="mode-a" aria-pressed="false">A · 정밀 분석</button><button id="mode-b" aria-pressed="true">B · 구조 이해</button><button id="toggle-map" aria-pressed="true">함수 화면 보기</button><button id="toggle-history" aria-controls="git-sidebar" aria-expanded="true">Git 패널 접기</button><button id="refresh">재분석</button></div></header>
-      <p id="status" role="status">분석 준비 중…</p>
-      <main id="layout"><aside class="browser" id="code-browser"><span class="panel-label">코드 탐색</span><input id="search" placeholder="파일·함수 검색" aria-label="파일·함수 검색"><div id="tree"></div></aside>
-      <div id="browser-resize" class="panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="파일 탐색 너비" aria-controls="code-browser"></div><section class="workspace"><section id="a-explanation" aria-label="선택한 코드 해설"></section><nav id="breadcrumbs" aria-label="현재 탐색 위치"></nav><section id="project-map" aria-label="프로젝트 지도" hidden></section><div id="focus"></div><nav id="flow-controls"><div><button id="back">← 이전 선택</button><button id="less">− 단계</button><span id="depth"></span><button id="more">+ 단계</button></div><small>호출자를 왼쪽으로 · 호출 대상을 오른쪽으로</small></nav><div id="flow" aria-label="함수 중심 호출 흐름"></div><section id="evidence"></section></section>
+    panel.webview.html = `<!doctype html><html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${panel.webview.cspSource}; script-src 'nonce-${nonce}'; worker-src ${panel.webview.cspSource} blob:;"><link rel="stylesheet" href="${resource('map.css')}"><link rel="stylesheet" href="${resource('bmode.css')}"><link rel="stylesheet" href="${resource('code-map.css')}"><link rel="stylesheet" href="${resource('natural_language/a-view.css')}"><link rel="stylesheet" href="${resource('workbench.css')}"><link rel="stylesheet" href="${resource('natural_language/chat-view.css')}"></head><body>
+      <header><div class="brand"><b>knitcode</b><span class="brand-divider">/</span><span id="header-project">Python project</span></div><div class="header-actions"><button id="toggle-explorer" aria-controls="code-browser" aria-expanded="true">탐색기 접기</button><button id="mode-map" aria-pressed="true">◌ Code Map</button><button id="mode-a" aria-pressed="false">A · 정밀 분석</button><button id="mode-b" aria-pressed="true">B · 구조 이해</button><button id="toggle-map" aria-pressed="true">함수 화면 보기</button><button id="toggle-history" aria-controls="git-sidebar" aria-expanded="true">Git 패널 접기</button><button id="refresh">재분석</button></div></header>
+      <div class="analysis-bar"><section id="project-metrics" aria-label="프로젝트 분석 통계"><span class="metrics-loading">분석 결과를 준비하고 있습니다…</span></section><span id="analysis-state" role="status" aria-live="polite">화면 준비 중…</span><details id="analysis-details"><summary title="분석 범위·파싱 제외·계산 한도 확인">분석 상세</summary><p id="status" role="status">분석 준비 중…</p></details></div>
+      <section id="code-map" hidden aria-label="함수 코드 지도"></section><main id="layout"><aside class="browser" id="code-browser"><span class="panel-label">EXPLORER</span><input id="search" placeholder="파일·함수 검색" aria-label="파일·함수 검색"><div id="tree"></div></aside>
+      <div id="browser-resize" class="panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="파일 탐색 너비" aria-controls="code-browser"></div><section class="workspace"><nav id="breadcrumbs" aria-label="현재 탐색 위치"></nav><section id="project-map" aria-label="프로젝트 지도" hidden></section><div id="focus"></div><nav id="flow-controls"><div><button id="back">← 이전 선택</button><button id="less">− 단계</button><span id="depth"></span><button id="more">+ 단계</button></div><small>호출자를 왼쪽으로 · 호출 대상을 오른쪽으로</small></nav><div id="flow" aria-label="함수 중심 호출 흐름"></div><section id="a-explanation" aria-label="AI 코드 해설"></section><section id="dynamic-analysis" aria-label="실행 관측 정보"></section><section id="evidence"></section></section>
       <div id="history-resize" class="panel-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Git 패널 너비" aria-controls="git-sidebar"></div>
       <aside class="history" id="git-sidebar"><div class="git-heading"><h2>파일의 변경 맥락</h2><button id="collapse-history" aria-label="Git 패널 접기" aria-controls="git-sidebar">접기 ›</button></div><p id="history-file"></p><div class="git-tabs" role="tablist" aria-label="Git 보기"><button id="cochange-tab" role="tab" aria-controls="history" aria-selected="true">함께 변경</button><button id="history-tab" role="tab" aria-controls="history" aria-selected="false" tabindex="-1">변경 이력</button><button id="insights-tab" role="tab" aria-controls="git-insights" aria-selected="false" tabindex="-1">심층 분석</button></div><div id="history" role="tabpanel" aria-labelledby="cochange-tab"></div><section id="git-insights" class="git-validation-section" role="tabpanel" aria-labelledby="insights-tab" hidden><section id="working-changes"></section><p>작성자별 변경 · 함수 핫스팟 · 공동 변경</p><button id="git-validation-run">Git 상세 분석 다시 실행</button> <button id="git-validation-report">정적분석 + Git 통합 보고서 ↗</button><p id="git-validation-status" role="status">분석 대기 중</p><div id="git-validation-panel"></div></section></aside></main>
       <section id="b-mode" hidden aria-label="KnitCode B 모드 구조 이해">
         <div class="b-hero"><div><span class="b-eyebrow">MODE B · STRUCTURE EXPLORER</span><h1>프로젝트 구조 한눈에 보기</h1><p id="b-overview">분석 결과를 불러오는 중입니다.</p></div><div class="b-kpis"><div><strong id="b-stat-files">—</strong><small>파일</small></div><div><strong id="b-stat-groups">—</strong><small>구성 영역</small></div><div><strong id="b-stat-links">—</strong><small>영역 간 호출 관계</small></div></div></div>
         <div class="b-top">
           <section class="b-map-panel" aria-label="아키텍처 지도"><div class="b-panel-heading"><div><h2>전체 아키텍처 · 기능별 그룹</h2><p>함수·클래스 단위 역할 후보와 근거가 있는 정적 호출 연결선</p></div><div class="b-toolbar"><label>보기 방식 <select id="b-view-style" aria-label="아키텍처 분류 기준"><option value="roles">역할 계층</option><option value="folders">실제 폴더</option></select></label><label><input id="b-show-tests" type="checkbox"> 테스트 포함</label><button id="b-reset">전체 보기</button></div></div><div id="b-map-scroll" class="b-map-scroll"><div id="b-canvas" class="b-canvas"><svg id="b-links" role="img" aria-label="구성 영역 사이의 호출 관계"></svg><div id="b-group-grid" class="b-group-grid"></div></div></div><p class="b-legend" id="b-legend">영역을 누르면 구성 파일과 함수를 볼 수 있습니다.</p></section>
-          <aside class="b-guide" aria-label="프로젝트 탐색 질문"><div class="b-panel-heading"><div><h2>무엇이 궁금한가요?</h2><p>질문을 누르면 실제 분석 결과로 안내합니다.</p></div></div><div class="b-questions"><button data-b-question="entry">어디서부터 읽을까?</button><button data-b-question="service">핵심 처리 영역은?</button><button data-b-question="data">데이터 저장·조회는 어디서?</button><button data-b-question="external">외부 API 연동은?</button><button data-b-question="connected">어떤 영역이 많이 연결될까?</button><button data-b-question="files">파일이 많은 영역은?</button><button data-b-question="changes">최근 변경된 영역은?</button></div><p class="b-disclaimer">기능 이름은 자동 분류 후보이며 AST 근거와 이름 추정을 구분합니다. 연결선은 정적 호출 후보로 실행 순서·데이터 흐름을 증명하지 않습니다.</p></aside>
+          <aside class="b-guide" aria-label="프로젝트 탐색 질문"><div class="b-panel-heading"><div><h2>무엇이 궁금한가요?</h2><p>추천 질문으로 로컬 AI 대화를 시작합니다.</p></div></div><div class="b-questions"><button data-b-question="entry">어디서부터 읽을까?</button><button data-b-question="service">핵심 처리 영역은?</button><button data-b-question="data">데이터 저장·조회는 어디서?</button><button data-b-question="external">외부 API 연동은?</button><button data-b-question="connected">어떤 영역이 많이 연결될까?</button><button data-b-question="files">파일이 많은 영역은?</button><button data-b-question="changes">최근 변경된 영역은?</button></div><details class="b-scope"><summary>분류와 연결의 해석 기준</summary><p class="b-disclaimer">기능 이름은 자동 분류 후보이며 AST 근거와 이름 추정을 구분합니다. 연결선은 정적 호출 후보로 실행 순서·데이터 흐름을 증명하지 않습니다.</p></details></aside>
         </div>
-        <section class="b-answer-panel" aria-label="질문 답변 및 영역 설명"><div class="b-answer-heading"><span>QUESTION &amp; AREA INSIGHT</span><h2 id="b-answer-heading">선택한 영역 요약</h2></div><div id="b-question-answer" class="b-question-answer" role="status">관심 있는 질문이나 지도 속 영역을 선택해보세요.</div></section>
+        <section id="b-chat" aria-label="로컬 AI 프로젝트 대화"><div class="chat-heading"><div><h2>프로젝트에 질문하기</h2><p id="b-chat-connection">로컬 모델 연결 확인 중…</p></div><div class="chat-tools"><button id="b-chat-check">연결 확인</button><button id="b-chat-clear">대화 지우기</button></div></div><div id="b-chat-messages" role="log" aria-label="프로젝트 대화"><p class="chat-empty">프로젝트나 선택한 영역에 대해 질문해보세요. 답변에 사용한 파일과 함수 근거를 함께 표시합니다.</p></div><div class="chat-composer"><textarea id="b-chat-input" maxlength="1500" rows="2" aria-label="프로젝트 질문" placeholder="예: 이 프로젝트의 요청 처리 흐름은 어떻게 되나요?"></textarea><button id="b-chat-cancel" hidden>취소</button><button id="b-chat-send">질문하기 ↗</button></div><p id="b-chat-notice" role="status"></p><p class="chat-footer">선택 영역과 관련 소스 일부를 로컬 모델에 전달합니다. Enter로 전송 · Shift+Enter로 줄바꿈. 생성된 설명은 근거 코드와 대조하세요.</p></section><details class="b-answer-panel" aria-label="질문 답변 및 영역 설명"><summary>정적 분석의 빠른 안내</summary><div class="b-answer-heading"><span>QUESTION &amp; AREA INSIGHT</span><h2 id="b-answer-heading">선택한 영역 요약</h2></div><div id="b-question-answer" class="b-question-answer" role="status">관심 있는 질문이나 지도 속 영역을 선택해보세요.</div></details>
         <section class="b-detail" aria-label="선택한 영역 상세 보기"><div class="b-panel-heading"><div><h2 id="b-selection-title">영역을 선택하세요</h2><p id="b-selection-subtitle">패키지 → 파일 → 함수 순서로 살펴볼 수 있습니다.</p></div><div class="b-detail-actions"><button id="b-open-a" disabled>선택 함수 A 모드에서 보기</button><button id="b-open-code" disabled>소스코드 열기 ↗</button></div></div><div id="b-detail-content" class="b-detail-content"><p class="b-placeholder">지도에서 구성 요소를 선택하면 해당 위치의 파일과 함수가 이곳에 표시됩니다.</p></div></section>
       </section>
-      <script nonce="${nonce}" src="${resource('natural_language/local-view.js')}"></script>
+      <script nonce="${nonce}" src="${resource('workbench.js')}"></script><script nonce="${nonce}" src="${resource('natural_language/local-view.js')}"></script>
       <script nonce="${nonce}" src="${resource('natural_language/a-view.js')}"></script>
-      <script nonce="${nonce}" src="${resource('map.js')}"></script><script nonce="${nonce}" src="${resource('bmode.js')}"></script></body></html>`;
+      <script nonce="${nonce}" src="${resource('map.js')}"></script><script nonce="${nonce}" src="${resource('bmode.js')}"></script><script nonce="${nonce}" src="${resource('code-map.js')}"></script><script nonce="${nonce}" src="${resource('natural_language/chat-view.js')}"></script></body></html>`;
     let child, gitChild, reportChild, disposed = false, data, busy = false;
+    let latestStatus={type:'status',state:'loading',text:'분석 준비 중…'};
+    const analysisOutput=vscode.window.createOutputChannel('KnitCode Analysis');
+    panel.onDidDispose(()=>analysisOutput.dispose());
+    function publishStatus(state,text){latestStatus={type:'status',state,text};panel.webview.postMessage(latestStatus);analysisOutput.appendLine(`[${state}] ${text}`);}
     panel.onDidDispose(() => { disposed = true; if (child) child.kill(); if (gitChild) gitChild.kill(); if (reportChild) reportChild.kill(); });
     const resetLocal = require('./natural_language/host').attachLocalAnalysis({
       vscode, context, folder, root, panel, getData: () => data, isBusy: () => busy, safeFile
     });
+    function sendSnapshot(){if(data)panel.webview.postMessage({type:'data',data,initialFile});if(!data||latestStatus.state!=='complete')panel.webview.postMessage(latestStatus);}
     async function analyze() {
       if (busy || disposed) return;
       busy = true;
       resetLocal();
-      panel.webview.postMessage({type: 'status', text: 'Python 코드와 Git 이력 분석 중…'});
+      publishStatus('loading','Python 코드와 Git 이력 분석 중…');
       const config = vscode.workspace.getConfiguration('knitcodeStatic', folder.uri);
       const bundled = path.join(context.extensionPath, 'vendor');
       const engine = fs.existsSync(path.join(bundled, 'vscode_export.py')) ? bundled : path.dirname(context.extensionPath);
       const python = config.get('pythonPath') || (process.platform === 'win32' ? 'python' : 'python3');
+      const started=Date.now();analysisOutput.appendLine(`Python: ${python} · 프로젝트: ${root} · 엔진: ${engine}`);
       child = execFile(python, ['-I', '-B', path.join(engine, 'vscode_export.py'), root, '--days', String(config.get('historyDays')), '--limit', String(config.get('commitLimit'))],
         {cwd: engine, env: {...process.env, PYTHONDONTWRITEBYTECODE: '1'}, maxBuffer: 64 * 1024 * 1024, timeout: 180000},
         (error, stdout, stderr) => {
           busy = false; child = undefined;
           if (disposed) return;
-          if (error) { panel.webview.postMessage({type: 'status', text: `분석 실패: ${stderr || error.message} · 설정의 knitcodeStatic.pythonPath를 확인하세요.`}); return; }
-          try { data = JSON.parse(stdout); panel.webview.postMessage({type: 'data', data, initialFile});
+          if(error){const reason=error.killed?'분석 시간 제한(180초)을 초과했습니다.':error.code==='ENOENT'?`Python 실행 파일을 찾지 못했습니다: ${python}`:stderr||error.message;publishStatus('error',`분석 실패: ${reason} · 출력 > KnitCode Analysis에서 확인하세요.`);return;}
+          try { data=JSON.parse(stdout);latestStatus={type:'status',state:'complete',text:`분석 완료 · ${data.summary.files}개 Python 파일`};
+            analysisOutput.appendLine(`분석 완료: ${((Date.now()-started)/1000).toFixed(1)}초 · ${data.nodes.length}개 노드 · ${Buffer.byteLength(stdout)} bytes`);
+            panel.webview.postMessage({type:'data',data,initialFile});
             if (config.get('gitValidationAutoRun', true)) analyzeGitValidation(); }
-          catch (e) { panel.webview.postMessage({type: 'status', text: `결과를 읽지 못했습니다: ${e.message}`}); }
+          catch(e){publishStatus('error',`결과를 읽지 못했습니다: ${e.message}`);}
         });
     }
 
@@ -132,7 +140,9 @@ function activate(context) {
     panel.webview.onDidReceiveMessage(async message => {
       try {
         if (!message || typeof message !== 'object') return;
-        if (message.type === 'ready' || message.type === 'refresh') await analyze();
+        if(message.type==='ready'){analysisOutput.appendLine('Webview ready 수신');if(data||busy)sendSnapshot();else await analyze();}
+        if(message.type==='viewReady'){analysisOutput.appendLine('Code Map ready 수신');sendSnapshot();}
+        if(message.type==='refresh')await analyze();
         if (message.type === 'gitValidationRun') await analyzeGitValidation();
         if (message.type === 'gitValidationReport') await openGitValidationReport();
         if (message.type === 'open' && data) {

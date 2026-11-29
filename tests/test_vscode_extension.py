@@ -33,6 +33,8 @@ class ExtensionTests(unittest.TestCase):
                 manifest = json.loads(z.read('extension/package.json'))
                 self.assertEqual(manifest['name'], 'knitcode-static')
                 self.assertIn('extension/USER_GUIDE_KO.md', z.namelist())
+                for asset in ('media/code-map.js', 'media/code-map.css', 'media/workbench.js', 'media/workbench.css', 'media/natural_language/chat-view.js', 'media/natural_language/chat-view.css', 'natural_language/ollama-chat.js', 'natural_language/chat-controller.js', 'THIRD_PARTY_NOTICES.md', 'DEVELOPMENT_KO.md'):
+                    self.assertIn('extension/' + asset, z.namelist())
                 self.assertIn('extension/docs/images/02-selected-map.png', z.namelist())
                 z.extractall(base / 'unpacked')
             bundled = base / 'unpacked/extension/vendor/vscode_export.py'

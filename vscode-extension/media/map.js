@@ -1,6 +1,7 @@
 /* Project content is rendered only as text. No project scripts are executed. */
 const api = acquireVsCodeApi();
 const $ = id => document.getElementById(id);
+let lastAnalysisStatus;
 let data, selected, depth = 1, tab = 'cochange', trail = [];
 let gitValidation;
 let authorFilter = '';
@@ -21,6 +22,7 @@ function open(node, line) { api.postMessage({type:'open', id:node.id, line}); }
 function choose(id, remember = true) {
   if (!index.has(id)) return;
   if (remember && selected && selected !== id) trail.push(selected);
+  const selectionChanged=selected!==id;
   selected = id;
   window.KnitAExplanation?.select(id);
   const query = $('search').value.toLowerCase();
@@ -30,6 +32,7 @@ function choose(id, remember = true) {
   if (remember && ['function','method','class'].includes(index.get(id).type)) highlightedId = id;
   if (data) showMap(false);
   render();
+  if(selectionChanged&&$('focus').parentElement)$('focus').parentElement.scrollTop=0;
 }
 function renderBreadcrumbs() {
   const box = $('breadcrumbs'); box.replaceChildren();
@@ -43,9 +46,11 @@ function renderBreadcrumbs() {
     el('span', '›', path).setAttribute('aria-hidden', 'true');
     if (node.type === 'file') el('span', node.file, path).setAttribute('aria-current', 'page');
     else {
-      el('button', node.file, path, () => choose('file:' + node.file));
+      const directories=node.file.split('/').slice(0,-1);
+      if(directories.length){const folders=el('span',directories.join(' / '),path);folders.className='breadcrumb-folders';folders.title=node.file;el('span','/',path);}
+      const fileLink=el('button',node.file.split('/').pop(),path,()=>choose('file:'+node.file));fileLink.title=node.file;
       el('span', '›', path).setAttribute('aria-hidden', 'true');
-      const current = el('span', node.name, path); current.setAttribute('aria-current', 'page');
+      const current=el('span',window.KnitUI?.shortName(node)||node.name,path);current.title=`${node.name} · ${node.file}`;current.setAttribute('aria-current','page');
     }
   }
   const label = el('label', undefined, box); label.className = 'selection-filter';
@@ -96,42 +101,58 @@ function layers(id, incoming, limit, skip) {
   }
   return result;
 }
+const explorerOpen = new Map();
 function tree() {
-  const browser = $('tree'), previousScroll = browser.scrollTop || 0;
-  const changed = treeSelection !== selected;
-  let activeButton;
-  $('tree').replaceChildren();
-  const query = $('search').value.toLowerCase();
-  for (const file of data.nodes.filter(n => n.type === 'file')) {
-    const children = data.nodes.filter(n => n.file === file.file && n.type !== 'file');
-    const matches = n => `${n.name} ${n.file}`.toLowerCase().includes(query);
-    if (!matches(file) && !children.some(matches)) continue;
-    const group = el('details', undefined, $('tree'));
-    group.open = !!query || index.get(selected)?.file === file.file;
-    const summary = el('summary', file.file, group);
-    if (index.get(selected)?.file === file.file) summary.className = 'selected-file';
-    el('button', '파일 변경 맥락', group, () => choose(file.id)).className = 'file-link';
-    for (const node of children.filter(matches)) {
-      const button = el('button', node.name, group, () => choose(node.id));
-      button.className = 'symbol' + (node.id === selected ? ' active' : '');
-      button.setAttribute('data-node-id', node.id);
-      if (node.id === selected) {
-        button.setAttribute('aria-current', 'true');
-        activeButton = button;
-      }
+  const browser=$('tree'),previousScroll=browser.scrollTop||0,changed=treeSelection!==selected;
+  browser.replaceChildren();let activeButton;
+  const query=$('search').value.toLowerCase(),selectedNode=index.get(selected),folders=new Map([['',browser]]);
+  const byFile=new Map();for(const node of data.nodes){if(node.type!=='file'){if(!byFile.has(node.file))byFile.set(node.file,[]);byFile.get(node.file).push(node);}}
+  function group(parent,key,label,level,open,kind){
+    const detail=el('details',undefined,parent);detail.className='explorer-group explorer-'+kind;
+    detail.open=!!query||(changed&&open)||(explorerOpen.has(key)?explorerOpen.get(key):open);detail.style.setProperty('--tree-level',level);
+    const summary=el('summary',undefined,detail);summary.title=key.replace(/^(folder|file|class):/,'');
+    if(window.KnitUI)summary.append(window.KnitUI.icon(kind));el('span',label,summary);
+    detail.addEventListener('toggle',()=>explorerOpen.set(key,detail.open));return {detail,summary};
+  }
+  for(const file of data.nodes.filter(n=>n.type==='file').sort((a,b)=>a.file.localeCompare(b.file))){
+    const children=byFile.get(file.file)||[],matches=n=>`${n.name} ${n.file}`.toLowerCase().includes(query);
+    if(!matches(file)&&!children.some(matches))continue;
+    const parts=file.file.split('/');let parent=browser,path='';
+    for(let i=0;i<parts.length-1;i++){
+      path+=(path?'/':'')+parts[i];
+      if(!folders.has(path)){const g=group(parent,'folder:'+path,parts[i],i,selectedNode?.file.startsWith(path+'/'),'folder');folders.set(path,g.detail);}
+      parent=folders.get(path);
+    }
+    const level=parts.length-1,g=group(parent,'file:'+file.file,parts.at(-1),level,selectedNode?.file===file.file,'file');
+    if(selectedNode?.file===file.file)g.summary.className='selected-file';
+    const fileButton=el('button','파일 변경 맥락',g.detail,()=>choose(file.id));fileButton.className='file-link';fileButton.title=file.file;
+    fileButton.style.setProperty('--tree-level',level+1);
+    const classes=children.filter(n=>n.type==='class'),classGroups=new Map();
+    const classParent=node=>classes.filter(c=>c.id!==node.id&&c.lineno<node.lineno&&c.navigation_metadata?.end_lineno>=node.navigation_metadata?.end_lineno).sort((a,b)=>b.lineno-a.lineno)[0];
+    function classGroup(cls){
+      if(classGroups.has(cls.id))return classGroups.get(cls.id);
+      const owner=classParent(cls),parentGroup=owner?classGroup(owner):{detail:g.detail,level};
+      const cg=group(parentGroup.detail,'class:'+cls.id,cls.name.split('.').pop(),parentGroup.level+1,selectedNode?.id===cls.id||(selectedNode?.file===cls.file&&selectedNode.lineno>=cls.lineno&&selectedNode.navigation_metadata?.end_lineno<=cls.navigation_metadata?.end_lineno),'class');
+      cg.level=parentGroup.level+1;classGroups.set(cls.id,cg);return cg;
+    }
+    for(const node of children.filter(n=>matches(file)||matches(n)||classes.some(c=>matches(c)&&classParent(n)?.id===c.id)).sort((a,b)=>a.lineno-b.lineno)){
+      const owner=classParent(node),container=node.type==='class'?classGroup(node):owner?classGroup(owner):{detail:g.detail,level};
+      const label=owner?node.name.split('.').pop():window.KnitUI?.shortName(node)||node.name.split('.').slice(node.type==='method'?-2:-1).join('.');
+      const isClass=node.type==='class';
+      if(isClass)container.summary.replaceChildren();
+      const button=el('button',undefined,isClass?container.summary:container.detail,event=>{if(isClass){event?.preventDefault?.();event?.stopPropagation?.();}choose(node.id);});
+      if(window.KnitUI)button.append(window.KnitUI.icon(node.type));el('span',label,button);
+      button.className='symbol'+(isClass?' class-symbol':'')+(node.id===selected?' active':'');button.title=`${node.name} · ${node.file}:${node.lineno||1}`;
+      button.style.setProperty('--tree-level',container.level+1);button.setAttribute('data-node-id',node.id);
+      if(node.id===selected){button.setAttribute('aria-current','true');activeButton=button;}
     }
   }
-  browser.scrollTop = previousScroll;
-  if (activeButton) {
-    treeSelection = selected;
-    if (changed) requestAnimationFrame(() => {
-      if (activeButton.isConnected === false) return;
-      const panel = browser.getBoundingClientRect(), item = activeButton.getBoundingClientRect();
-      if (item.top < panel.top || item.bottom > panel.bottom) {
-        browser.scrollTop += item.top - panel.top - panel.height / 2 + item.height / 2;
-      }
-    });
-  }
+  if(!browser.children.length)el('p','검색 결과가 없습니다.',browser).className='empty';
+  browser.scrollTop=previousScroll;
+  if(activeButton){treeSelection=selected;if(changed)requestAnimationFrame(()=>{
+    if(activeButton.isConnected===false)return;const panel=browser.getBoundingClientRect(),item=activeButton.getBoundingClientRect();
+    if(item.top<panel.top||item.bottom>panel.bottom)browser.scrollTop+=item.top-panel.top-panel.height/2+item.height/2;
+  });}
 }
 // node id -> commits that changed that function, from Git Validation. Rebuilt when either input reloads.
 let changeCounts;
@@ -163,8 +184,8 @@ function card(id, parent, center = false) {
     badge.className = 'change-badge';
     badge.title = `최근 ${gitValidation.analyzed_commits}개 커밋 중 이 함수를 바꾼 커밋 수`;
   }
-  el('button', node.class_name ? `${node.class_name}.${node.name}` : node.name, box, () => choose(id)).className = 'node-name';
-  el('p', `${node.file}:${node.lineno || 1}`, box);
+  const name=el('button',node.name.split('.').pop(),box,()=>choose(id));name.className='node-name';name.title=node.name;
+  const location=el('p',`${node.file.split('/').pop()}:${node.lineno||1}`,box);location.title=node.file;
   const actions = el('div', undefined, box); actions.className = 'actions';
   el('button', '코드 ↗', actions, () => open(node));
   if (!center) el('button', '중심으로', actions, () => choose(id));
@@ -194,16 +215,17 @@ function flow() {
   const incoming = layers(selected, true, depth, skip), outgoing = layers(selected, false, depth);
   const testCallers = skip ? [...new Set(selectedCallEdges().filter(e => e.target === selected && index.has(e.source)
     && isTest(index.get(e.source))).map(e => e.source))].sort() : [];
+  const caption=el('div',undefined,box);caption.className='local-graph-heading';el('h3','지역 호출 관계',caption);const legend=el('details',undefined,caption);legend.className='local-graph-legend';el('summary','정적 관계 범례',legend);el('small','실선: 지원 흐름 내 확정 · 점선: 조건부 또는 범위 미표시 · 짧은 점선: 암묵 호출. 실제 실행을 보장하지 않으며, 테스트 호출자는 별도로 접어 표시합니다.',legend);
   const lanes = el('div', undefined, box); lanes.className = 'lanes';
   function lane(ids, title, center = false, tests = []) {
     const col = el('section', undefined, lanes); col.className = 'lane';
-    el('h3', title, col);
+    el('h3',`${title} · ${ids.length}`,col);
     if (!ids.length) el('p', tests.length ? '테스트 외 내부 호출자 없음' : '확인된 내부 호출 없음', col).className = 'empty';
-    ids.slice(0, 20).forEach(id => card(id, col, center));
-    if (ids.length > 20) {
+    ids.slice(0, 3).forEach(id => card(id, col, center));
+    if (ids.length > 3) {
       const extra = el('details', undefined, col);
-      el('summary', `나머지 ${ids.length - 20}개 펼치기`, extra);
-      ids.slice(20).forEach(id => card(id, extra));
+      el('summary', `나머지 ${ids.length - 3}개 펼치기`, extra);
+      ids.slice(3).forEach(id => card(id, extra));
     }
     if (tests.length) {
       const group = el('details', undefined, col); group.className = 'test-callers';
@@ -246,17 +268,17 @@ function wires() {
   const drawing = shape('svg', {class:'wires',width:lanes.scrollWidth,height:lanes.scrollHeight,'aria-hidden':'true'}, lanes);
   const defs = shape('defs',{},drawing);
   const marker = shape('marker',{id:'flow-arrow',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto'},defs);
-  shape('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:'#779fb5'},marker);
+  shape('path',{d:'M 0 0 L 10 5 L 0 10 z',fill:'var(--ui-static,#779fb5)'},marker);
   const origin = lanes.getBoundingClientRect();
   const columns = [...lanes.querySelectorAll('.lane')];
   for (let i = 0; i < columns.length - 1; i++) {
     const left = [...columns[i].querySelectorAll('.card')].filter(n=>n.getClientRects().length);
     const right = [...columns[i+1].querySelectorAll('.card')].filter(n=>n.getClientRects().length);
     for (const a of left) for (const b of right) {
-      if (!selectedCallEdges().some(e=>e.source === a.dataset.nodeId && e.target === b.dataset.nodeId)) continue;
+      const relation=selectedCallEdges().find(e=>e.source===a.dataset.nodeId&&e.target===b.dataset.nodeId);if(!relation)continue;
       const ar=a.getBoundingClientRect(), br=b.getBoundingClientRect();
       const x1=ar.right-origin.left,y1=ar.top+ar.height/2-origin.top,x2=br.left-origin.left,y2=br.top+br.height/2-origin.top;
-      shape('path',{d:`M ${x1} ${y1} C ${x1+18} ${y1}, ${x2-18} ${y2}, ${x2} ${y2}`,fill:'none',stroke:'#779fb5','stroke-width':1.5,'marker-end':'url(#flow-arrow)'},drawing);
+      shape('path',{d:`M ${x1} ${y1} C ${x1+18} ${y1}, ${x2-18} ${y2}, ${x2} ${y2}`,fill:'none',stroke:'var(--ui-static,#779fb5)','stroke-width':1.2,'stroke-dasharray':relation.type==='calls_implicit'?'2 3':relation.evidence?.certainty==='definite_within_supported_flow'?'none':'5 4','marker-end':'url(#flow-arrow)'},drawing);
     }
   }
 }
@@ -373,8 +395,8 @@ function argumentTable(edge, callee, parent) {
   }
 }
 function evidence() {
-  const box = $('evidence'); box.replaceChildren();
-  el('h3', '선택한 코드의 호출 후보와 근거', box);
+  const host=$('evidence');host.replaceChildren();
+  const box=el('details',undefined,host);el('summary','호출 후보와 상세 분석 근거',box);
   const edges = selectedCallEdges().filter(e => e.source === selected || e.target === selected);
   if (!edges.length) el('p', '확인된 내부 호출 관계가 없습니다.', box);
   for (const edge of edges) {
@@ -404,40 +426,40 @@ function evidence() {
     }
   }
 }
-function commits(hashes, parent) {
-  for (const hash of hashes) {
-    const commit = data.history.commits.find(c => c.sha === hash);
-    if (!commit) continue;
-    const button = el('button', `${hash.slice(0,8)} · ${commit.subject}`, parent, () => api.postMessage({type:'commit',sha:hash}));
-    button.className = 'commit'; button.title = commit.date;
+function commits(hashes,parent){
+  for(const hash of hashes){
+    const commit=data.history.commits.find(c=>c.sha===hash);if(!commit)continue;
+    const button=el('button',undefined,parent,()=>api.postMessage({type:'commit',sha:hash}));button.className='commit';button.title=`${commit.subject} · ${commit.date}`;
+    el('span',commit.subject,button).className='commit-subject';
+    el('span',`${hash.slice(0,8)} · ${String(commit.date||'').slice(0,10)}`,button).className='commit-meta';
   }
 }
-function history() {
-  const node = index.get(selected), box = $('history'); box.replaceChildren();
-  $('history-file').textContent = node.file;
-  updateGitTabs();
-  if (tab === 'insights') return;
-  const h = data.history;
-  if (!h.available) { el('p', 'Git 이력을 사용할 수 없습니다.', box); el('small', h.error || '', box); return; }
-  el('p', `${node.changes}회 변경 · 최근 ${h.days}일 / 최대 ${h.limit}개 비병합 커밋`, box);
-  if (tab === 'history') {
-    const hashes = h.commits.filter(c => c.files.includes(node.file)).map(c => c.sha);
-    if (!hashes.length) el('p', '관찰 범위에 변경 이력이 없습니다.', box);
-    commits(hashes, box); return;
+function history(){
+  const node=index.get(selected),box=$('history');box.replaceChildren();
+  $('history-file').textContent=node.file.split('/').pop();$('history-file').title=node.file;
+  updateGitTabs();if(tab==='insights')return;
+  const h=data.history;
+  if(!h.available){el('p','Git 이력 없음',box).className='empty';if(h.error){const d=el('details',undefined,box);el('summary','이력을 읽지 못한 이유',d);el('small',h.error,d);}return;}
+  const stat=el('div',undefined,box);stat.className='git-stat';el('strong',String(node.changes),stat);el('span','회 변경',stat);
+  el('p',`최근 ${h.days}일 · 최대 ${h.limit}개 비병합 커밋`,box).className='git-range';
+  if(tab==='history'){
+    const hashes=h.commits.filter(c=>c.files.includes(node.file)).map(c=>c.sha);
+    if(!hashes.length)el('p','관찰 범위에 변경 이력이 없습니다.',box).className='empty';
+    commits(hashes,box);return;
   }
-  const pairs = data.edges.filter(e => e.type === 'cochange' && (e.source === 'file:' + node.file || e.target === 'file:' + node.file)).sort((a,b) => b.count - a.count);
-  el('small', `2회 이상 함께 변경된 현재 Python 파일. 50파일 초과 커밋 ${h.skipped_large_commits}개 제외. 파일 이름 변경은 추적하지 않습니다.`, box);
-  if (!pairs.length) el('p', '관찰 범위에 반복된 공동 변경이 없습니다.', box);
-  for (const pair of pairs) {
-    const other = index.get(pair.source === 'file:' + node.file ? pair.target : pair.source);
-    if (!other) continue;
-    const group = el('article', undefined, box); group.className = 'cochange-card';
-    el('button', other.file, group, () => choose(other.id)).className = 'file-link';
-    const meter = el('progress', undefined, group); meter.max = pairs[0].count; meter.value = pair.count;
-    el('span', ` ${pair.count}회`, group);
-    const details = el('details', undefined, group); el('summary', '공동 변경 커밋 보기', details); commits(pair.commits, details);
+  const pairs=data.edges.filter(e=>e.type==='cochange'&&(e.source==='file:'+node.file||e.target==='file:'+node.file)).sort((a,b)=>b.count-a.count);
+  if(!pairs.length)el('p','반복된 공동 변경 없음',box).className='empty';
+  for(const pair of pairs){
+    const other=index.get(pair.source==='file:'+node.file?pair.target:pair.source);if(!other)continue;
+    const group=el('article',undefined,box);group.className='cochange-card';
+    const link=el('button',other.file.split('/').pop(),group,()=>choose(other.id));link.className='file-link';link.title=other.file;
+    const meter=el('progress',undefined,group);meter.max=pairs[0].count;meter.value=pair.count;meter.setAttribute('aria-label',`${other.file} 공동 변경 ${pair.count}회`);
+    el('span',` ${pair.count}회`,group);
+    const details=el('details',undefined,group);el('summary','관련 커밋',details);commits(pair.commits,details);
   }
-  el('small', '공동 변경은 함께 살펴볼 단서이며 호출 관계나 인과관계를 뜻하지 않습니다.', box);
+  const limits=el('details',undefined,box);limits.className='git-limitations';el('summary','공동 변경 집계 기준',limits);
+  el('small',`2회 이상 함께 변경된 현재 Python 파일. 50파일 초과 커밋 ${h.skipped_large_commits}개 제외. 파일 이름 변경은 추적하지 않습니다.`,limits);
+  el('small','공동 변경은 함께 살펴볼 단서이며 호출 관계나 인과관계를 뜻하지 않습니다.',box);
 }
 function renderFunctionInfo(node, parent) {
   if (!node || !['function','method','class'].includes(node.type)) return;
@@ -455,13 +477,29 @@ function renderFunctionInfo(node, parent) {
     } else el('p', '이 함수의 시그니처 정보를 찾지 못했습니다.', info);
   }
 }
+function renderSymbolMetrics(node){
+  const strip=el('section',undefined,$('focus'));strip.id='symbol-metrics';strip.dataset.nodeId=node.id;strip.setAttribute('aria-label','선택한 코드 호출 지표');
+  if(!window.KnitUI)return;
+  const incoming=new Set(calls.filter(e=>e.target===node.id&&index.has(e.source)).map(e=>e.source));
+  const outgoing=new Set(calls.filter(e=>e.source===node.id&&index.has(e.target)).map(e=>e.target));
+  const sites=Array.isArray(data.call_statuses)?data.call_statuses.filter(c=>node.type==='file'?c.file===node.file:c.caller_id===node.id):null;
+  window.KnitUI.metric(strip,'호출자',incoming.size,'callers','직접 연결된 서로 다른 내부 호출자 후보 수 · 암묵 호출·생성자 후보 포함');
+  window.KnitUI.metric(strip,'호출 대상',outgoing.size,'callees','직접 연결된 서로 다른 내부 호출 대상 후보 수');
+  window.KnitUI.metric(strip,'정적 호출 지점',sites?.length,'source','선택 범위에서 분석한 호출 지점 수 · 함수 수와 다른 단위');
+  window.KnitUI.metric(strip,'동적 호출 이벤트',null,'dynamic','검증된 실행 관측값 없음 · 0회와 구분');
+  window.KnitUI.metric(strip,'미확정',sites?sites.filter(c=>c.status==='UNKNOWN').length:null,'unresolved','선택 범위의 UNKNOWN 호출 지점 수');
+}
 function render() {
   renderBreadcrumbs();
   const node = index.get(selected); if (!node) return;
   $('focus').replaceChildren();
-  el('small', 'CURRENT FOCUS', $('focus'));
+  el('small',`${node.type.toUpperCase()} · ${node.file.split('/').pop()}:${node.lineno||1}`,$('focus'));
   el('h1', node.type === 'file' ? node.name : node.name.split('.').slice(node.type === 'method' ? -2 : -1).join('.'), $('focus'));
-  renderFunctionInfo(node, $('focus'));
+  const symbolActions=el('div',undefined,$('focus'));symbolActions.className='symbol-actions';
+  el('button','소스 열기 ↗',symbolActions,()=>open(node));
+  if(['function','method','lambda'].includes(node.type))el('button','Code Map에서 보기',symbolActions,()=>{setShellMode('map');window.KnitCodeMap?.focusNode(node.id);});
+  const declaration=el('details',undefined,$('focus'));declaration.className='symbol-declaration';el('summary','전체 이름과 선언',declaration);renderFunctionInfo(node,declaration);
+  renderSymbolMetrics(node);
   // Same edge types as node.callers (calls, instantiates), so the test share never exceeds the total.
   const testCallerCount = isTest(node) ? 0 : new Set(calls.filter(e => e.target === node.id && ['calls','instantiates'].includes(e.type)
     && index.has(e.source) && isTest(index.get(e.source))).map(e => e.source)).size;
@@ -470,6 +508,7 @@ function render() {
   $('less').disabled = depth <= 1; $('more').disabled = depth >= 3;
   $('back').disabled = !trail.length;
   tree(); flow(); evidence(); history(); renderGitValidation(); renderWorkingChanges();
+  window.KnitCodeLocalView?.applyObservation?.(selected);
 }
 
 // KnitCode Git Validation UI PATCH v1. Render source-derived text, never HTML.
@@ -1241,11 +1280,12 @@ onlySelection = savedLayout.onlySelection === true;
 introExpanded = savedLayout.introExpanded !== false;
 if (Object.hasOwn(GESTURE_SPEEDS, savedLayout.gestureSpeed)) gestureSpeed = savedLayout.gestureSpeed;
 let browserWidth = Number.isFinite(savedLayout.browserWidth) ? savedLayout.browserWidth : 224;
-let historyWidth = Number.isFinite(savedLayout.historyWidth) ? savedLayout.historyWidth : 320;
+let historyWidth = Number.isFinite(savedLayout.historyWidth) ? savedLayout.historyWidth : 280;
+let explorerCollapsed=savedLayout.explorerCollapsed===true;
 let historyCollapsed = savedLayout.historyCollapsed === true;
 if (gitTabs.includes(savedLayout.tab)) tab = savedLayout.tab;
 function saveLayout() {
-  api.setState?.({browserWidth, historyWidth, historyCollapsed, tab, gestureSpeed, onlySelection, introExpanded});
+  api.setState?.({explorerCollapsed,browserWidth, historyWidth, historyCollapsed, tab, gestureSpeed, onlySelection, introExpanded});
 }
 function applyLayout() {
   const layout = $('layout');
@@ -1255,7 +1295,10 @@ function applyLayout() {
   layout.classList.toggle('history-collapsed', collapsed);
   $('git-sidebar').hidden = collapsed;
   $('history-resize').hidden = collapsed;
-  $('toggle-history').textContent = collapsed ? 'Git 패널 열기' : 'Git 패널 접기';
+  const gitLabel=collapsed?'Git 패널 열기':'Git 패널 접기';
+  if(window.KnitUI)window.KnitUI.iconButton($('toggle-history'),'panel',gitLabel);else $('toggle-history').textContent=gitLabel;
+  layout.classList.toggle('explorer-collapsed',explorerCollapsed);$('code-browser').hidden=explorerCollapsed;$('browser-resize').hidden=explorerCollapsed;
+  if($('toggle-explorer')){$('toggle-explorer').setAttribute('aria-expanded',String(!explorerCollapsed));if(window.KnitUI)window.KnitUI.iconButton($('toggle-explorer'),'explorer',explorerCollapsed?'탐색기 열기':'탐색기 접기');}
   $('toggle-history').setAttribute('aria-expanded', String(!collapsed));
   for (const [id, width, min, max] of [
     ['browser-resize', browserWidth, 150, 360], ['history-resize', historyWidth, 240, 480]]) {
@@ -1303,35 +1346,56 @@ for (const side of ['browser', 'history']) {
     resizePanel(side, event.key === 'Home' ? 0 : event.key === 'End' ? 10000 : width + direction * 20);
   });
 }
+$('toggle-explorer')?.addEventListener('click',()=>{explorerCollapsed=!explorerCollapsed;applyLayout();saveLayout();});
 applyLayout(); updateGitTabs();
 // B mode runs in its own Webview section; the established A view stays intact.
-let shellMode = 'b';
+let shellMode = 'map',aInitialized=false;
 function setShellMode(mode) {
-  shellMode = mode === 'a' ? 'a' : 'b';
+  shellMode = ['a','b','map'].includes(mode) ? mode : 'map';
+  document.body.classList.toggle('code-map-mode',shellMode==='map');
+  if ($('code-map')) $('code-map').hidden=shellMode!=='map';
+  if ($('mode-map')) $('mode-map').setAttribute('aria-pressed',String(shellMode==='map'));
+  window.KnitCodeMap?.setVisible(shellMode==='map');
   window.KnitAExplanation?.setVisible(shellMode === 'a');
-  $('layout').hidden = shellMode === 'b';
+  $('layout').hidden = shellMode !== 'a';
   $('b-mode').hidden = shellMode !== 'b';
   $('mode-a').setAttribute('aria-pressed', String(shellMode === 'a'));
   $('mode-b').setAttribute('aria-pressed', String(shellMode === 'b'));
-  for (const id of ['toggle-map', 'toggle-history']) $(id).hidden = shellMode === 'b';
+  for (const id of ['toggle-map', 'toggle-history', 'toggle-explorer']) $(id).hidden = shellMode !== 'a';
   if (shellMode === 'b') window.KnitB?.render();
-  else if (data) { if (mapMode) renderMap(); else render(); }
+  else if (shellMode==='a' && data) {
+    // Code Map loads data without constructing the legacy A view. Entering via
+    // the tab must initialize its tree, explanation and visibility together.
+    if(!aInitialized&&index.has(selected)){mapMode=false;aInitialized=true;}
+    window.KnitAExplanation?.select(selected);
+    if (mapMode) { tree(); showMap(true); }
+    else { showMap(false); render(); }
+  }
 }
+$('mode-map')?.addEventListener('click',()=>setShellMode('map'));
 $('mode-a').addEventListener('click', () => setShellMode('a'));
 $('mode-b').addEventListener('click', () => setShellMode('b'));
 window.KnitBBridge = {
   openA(id) { setShellMode('a'); if (index.has(id)) choose(id); },
   openCode(id) { const node = index.get(id); if (node) open(node); }
 };
-setShellMode('b');
+window.KnitMapBridge = {
+  getData:()=>data,getStatus:()=>lastAnalysisStatus,requestData:()=>api.postMessage({type:'viewReady'}),
+  openCode(id){const n=index.get(id);if(n)open(n);},
+  openA(id){setShellMode('a');if(index.has(id))choose(id);}
+};
+setShellMode('map');
 window.addEventListener('message', ({data:message}) => {
   if (message.type === 'gitValidationStatus') $('git-validation-status').textContent = message.text;
   if (message.type === 'gitValidation') { gitValidation = message.data; changeCounts = undefined;
     $('git-validation-status').textContent = gitValidation.available ? 'Git 분석 완료' : 'Git 이력 없음';
     if (index.has(selected)) { renderGitValidation(); flow(); } if (mapMode) renderMap(); return; }
-  if (message.type === 'status') $('status').textContent = message.text;
+  if(message.type==='status'){$('status').textContent=message.text;lastAnalysisStatus=message;window.KnitUI?.analysisStatus(message);window.KnitCodeMap?.setStatus(message);}
   if (message.type !== 'data') return;
   data = message.data; changeCounts = undefined;
+  window.KnitUI?.project(data);
+  lastAnalysisStatus={type:'status',state:'complete',text:'분석 완료'};window.KnitUI?.analysisStatus(lastAnalysisStatus);
+  window.KnitCodeMap?.setData(data);
   index = new Map(data.nodes.map(n => [n.id,n]));
   calls = data.edges.filter(e => ['calls','calls_override','instantiates','calls_implicit'].includes(e.type));
   primaryOutgoing = new Map();
@@ -1351,7 +1415,8 @@ window.addEventListener('message', ({data:message}) => {
   $('status').textContent = `${s.files} Python 파일 · 내부 호출 ${counts.RESOLVED_INTERNAL || 0} · 외부·내장 ${counts.KNOWN_NON_INTERNAL || 0} · 미확정 ${counts.UNKNOWN || 0} · 저장된 소스의 정적 후보${data.warnings.length ? ' · 파싱 제외: '+data.warnings.join('; ') : ''}${cutoffs ? ` · 재귀·계산 한도에서 보수적 처리 ${cutoffs}회` : ''}`;
   const initial = data.nodes.find(n => n.file === message.initialFile && ['function','method'].includes(n.type)) || data.nodes.find(n => ['function','method'].includes(n.type)) || data.nodes[0];
   trail = trail.filter(id => index.has(id));
-    if (initial) { const wasMap = mapMode; choose(index.has(selected) ? selected : initial.id, false);
+    if (initial && shellMode==='map') {selected=index.has(selected)?selected:initial.id;}
+  else if (initial) { const wasMap = mapMode; choose(index.has(selected) ? selected : initial.id, false);
     showMap(wasMap); }
   else {
     selected = undefined; tree();
@@ -1364,6 +1429,7 @@ api.postMessage({type:'ready'});
 
 window.addEventListener('resize', () => window.KnitB?.onResize());
 window.addEventListener('resize', () => requestAnimationFrame(() => {
+  if (shellMode!=='a')return;
   if (mapMode && data) { mapZoom.view = null; renderMap(); }
   else if (index.get(selected)?.type === 'file') { fileZoom.view = null; flow(); }
   else { anchorFlowFocus($('flow')); wires(); }

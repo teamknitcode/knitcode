@@ -20,8 +20,7 @@ async function buildLocalContext(root,data,id,traceFile='.knitcode/trace.json') 
   }
   const limitations=[
     '모델은 선택된 함수 본문만 요약합니다. 프로젝트 전체의 목적이나 실제 실행 순서를 추론하지 않습니다.',
-    '짧은 코드 표현에는 용어 규칙을 적용하고, 나머지 문장은 설치된 Argos 모델로 번역합니다.',
-    '영어 요약과 한국어 변환은 검증된 코드 사실이 아닙니다. 근거 코드와 대조하세요.'
+    '모델이 생성한 설명은 검증된 코드 사실이 아닙니다. 근거 코드와 대조하세요.'
   ], sources=[];
   for (const n of picked) {
     const end=endOf(n);
@@ -30,7 +29,12 @@ async function buildLocalContext(root,data,id,traceFile='.knitcode/trace.json') 
     }
     const text=lines.slice(n.lineno-1,end).join('\n');
     if(text.length>60000){limitations.push(`${n.name}: 본문이 60,000자를 넘어 제외했습니다.`);continue;}
-    sources.push({id:`S${sources.length+1}`,nodeId:n.id,name:n.name,file:n.file,start:n.lineno,end,text});
+    const role=data.architecture_hierarchy?.symbols?.[n.id];
+    const actions=['ast','mixed'].includes(role?.basis) ? (role.evidence || [])
+      .filter(item=>Number.isInteger(item.line) && typeof item.detail==='string').slice(0,3)
+      .map(item=>({line:item.line,detail:item.detail})) : [];
+    sources.push({id:`S${sources.length+1}`,nodeId:n.id,name:n.name,file:n.file,start:n.lineno,end,text,
+      facts:{signature:n.navigation_metadata?.signature || null,actions}});
   }
   if (!isFunction) limitations.push(`파일·클래스의 전체 요약이 아닙니다. 분석된 함수 ${scope.length}개 중 앞쪽 최대 3개를 개별 요약합니다.`);
   const members = data.nodes.filter(n => n.file === target.file && (
@@ -50,8 +54,9 @@ async function buildLocalContext(root,data,id,traceFile='.knitcode/trace.json') 
     `정적 호출 그래프에서 선택 범위 밖의 호출자 후보는 ${describe(callers)}, 호출 대상 후보는 ${describe(callees)}입니다.`
   ];
   structure.push(...staticEvidence(data,target));
-  const runtime = isFunction ? await runtimeEvidence(root, traceFile, target, digest, data, callees) : '실행 관측값을 보려면 함수 하나를 선택하세요.';
-  const payload={runtime,target:{id,name:target.name,file:target.file,type:target.type},sources,structure,limitations};
+  let runtimeObservation=null;
+  const runtime = isFunction ? await runtimeEvidence(root, traceFile, target, digest, data, callees,record=>{runtimeObservation=record;}) : '실행 관측값을 보려면 함수 하나를 선택하세요.';
+  const payload={runtime,runtimeObservation,target:{id,name:target.name,file:target.file,type:target.type},sources,structure,limitations};
   return {payload,snapshots:{[target.file]:digest},fingerprint:hash(JSON.stringify(payload))};
 }
 module.exports={buildLocalContext};

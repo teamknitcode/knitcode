@@ -4,7 +4,7 @@ import FA2Layout from 'graphology-layout-forceatlas2/worker';
 import {buildModel, focusSets, flattenExplorer, zoomLevel, easeCamera, cameraDuration, gpuColor, hash, PALETTE} from './model.mjs';
 
 const $ = id => document.getElementById(id);
-const ROW = 40;
+const ROW = 46;
 function element(tag, cls, text, parent) {
   const n = document.createElement(tag); if (cls) n.className = cls;
   if (text !== undefined) n.textContent = text; if (parent) parent.append(n); return n;
@@ -174,11 +174,11 @@ class CodeMap {
   labelBox(ctx,data){
     const lines=String(data.label||'').split('\n');
     const trim=(text,font)=>{ctx.font=font;let value=text;while(value.length>8&&ctx.measureText(value).width>310)value=value.slice(0,-2);return value===text?value:value+'…';};
-    const title=trim(lines[0],`500 12px ${this.theme.font}`),path=lines[1]?trim(lines[1],`10px ${this.theme.font}`):'';
-    ctx.font=`500 12px ${this.theme.font}`;const titleWidth=ctx.measureText(title).width;
-    ctx.font=`10px ${this.theme.font}`;
+    const title=trim(lines[0],`500 14px ${this.theme.font}`),path=lines[1]?trim(lines[1],`12px ${this.theme.font}`):'';
+    ctx.font=`500 14px ${this.theme.font}`;const titleWidth=ctx.measureText(title).width;
+    ctx.font=`12px ${this.theme.font}`;
     const x=data.x+data.size+8,y=data.y;
-    return {x,y,title,path,right:x+Math.max(titleWidth,ctx.measureText(path).width)+8,bottom:y+(path?24:9),top:y-11};
+    return {x,y,title,path,right:x+Math.max(titleWidth,ctx.measureText(path).width)+8,bottom:y+(path?27:10),top:y-13};
   }
   drawLabel(ctx,data){
     if(!data.label)return;
@@ -192,8 +192,8 @@ class CodeMap {
       if((this.labelRects||[]).some(intersects))return;
     }
     (this.labelRects||=[]).push(box);
-    ctx.font=`500 12px ${this.theme.font}`;ctx.fillStyle=this.theme.text;ctx.fillText(box.title,box.x,box.y+4);
-    if(box.path){ctx.font=`10px ${this.theme.font}`;ctx.fillStyle=this.theme.muted;ctx.fillText(box.path,box.x,box.y+19);}
+    ctx.font=`500 14px ${this.theme.font}`;ctx.fillStyle=this.theme.text;ctx.fillText(box.title,box.x,box.y+4);
+    if(box.path){ctx.font=`12px ${this.theme.font}`;ctx.fillStyle=this.theme.muted;ctx.fillText(box.path,box.x,box.y+21);}
   }
   buildRows(){
     if(!this.model)return;
@@ -216,7 +216,7 @@ class CodeMap {
         element('span','cm-function-context',row.node.type==='method'?row.node.name.split('.').slice(0,-1).join('.'):row.node.file,t);
         b.addEventListener('click',()=>this.select(row.key,'explorer'));b.addEventListener('dblclick',()=>window.KnitMapBridge?.openCode(row.key));
       }else{
-        b.setAttribute('aria-expanded',String(row.open));element('span','cm-chevron',row.open?'⌄':'›',b);element('span','cm-group-name',row.label,b);element('span','cm-group-count',String(row.count),b);
+        b.setAttribute('aria-expanded',String(row.open));element('span','cm-chevron',row.open?'⌄':'›',b);const groupIcon=window.KnitUI?.icon(row.kind==='module'?'folder-fill':'file-fill');if(groupIcon)b.append(groupIcon);element('span','cm-group-name',row.label,b);element('span','cm-group-count',String(row.count),b);
         b.addEventListener('click',()=>{if(this.collapsed.has(row.key))this.collapsed.delete(row.key);else this.collapsed.add(row.key);this.buildRows();});
       }
     }

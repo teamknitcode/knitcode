@@ -4,6 +4,7 @@
   "description": "Explore Python callers, callees, static evidence and Git history with the current KnitCode engine.",
   "version": "0.5.0",
   "publisher": "knitcode-local",
+  "icon": "media/icon.png",
   "engines": {
     "vscode": "^1.85.0"
   },

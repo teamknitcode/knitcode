@@ -8,6 +8,7 @@ class MockElement {
 }
 const elements=new Map(), listeners={}, messages=[];
 const document={
+  body:new MockElement('body'),
   getElementById(id) { if(!elements.has(id)) elements.set(id,new MockElement('div')); return elements.get(id); },
   createElement(tag) { return new MockElement(tag); },
   createElementNS(ns, tag) { return new MockElement(tag); },
@@ -20,6 +21,7 @@ function assert(value,message) { if(!value)throw new Error(message); }
 function text(node) { return node.textContent+' '+node.children.map(text).join(' '); }
 function find(node,predicate) { if(predicate(node))return node; for(const child of node.children){const match=find(child,predicate);if(match)return match;} }
 load('vscode-extension/media/map.js');
+elements.get('mode-a').events.click(); // Existing A-mode behavior remains available alongside Code Map.
 const payload=JSON.parse(readFile(arguments[0]));
 const target=payload.nodes.find(n=>n.name.endsWith('.target') || n.name==='target');
 const caller=payload.nodes.find(n=>n.name.endsWith('.caller') || n.name==='caller');
@@ -76,7 +78,8 @@ assert(text(elements.get('focus')).includes('target'),'back restores focus');
 calls.push({source:target.id,target:target.id,type:'calls'});
 assert(!layers(target.id,true,3).flat().includes(target.id),'cycle terminates');
 elements.get('search').value='<script>';elements.get('search').events.input();
-assert(!elements.get('tree').children.length,'search filters tree');
+assert(!find(elements.get('tree'),n=>n.tag==='button'&&n.attrs['data-node-id']),'search filters all symbols');
+assert(text(elements.get('tree')).includes('검색 결과가 없습니다.'),'empty search has feedback');
 // Git tabs remain exclusive, including before detailed analysis is available.
 elements.get('insights-tab').events.click();
 assert(elements.get('history').hidden && !elements.get('git-insights').hidden,'insights replaces history');
@@ -96,7 +99,7 @@ const key=key=>({key,preventDefault(){}});
 elements.get('browser-resize').events.keydown(key('ArrowRight'));
 assert(elements.get('layout').style['--browser-width']==='244px','left panel keyboard resize');
 elements.get('history-resize').events.keydown(key('ArrowLeft'));
-assert(elements.get('layout').style['--history-width']==='340px','right panel keyboard resize');
+assert(elements.get('layout').style['--history-width']==='300px','right panel keyboard resize');
 elements.get('browser-resize').events.keydown(key('Home'));
 assert(elements.get('browser-resize').attrs['aria-valuenow']==='150','minimum panel width');
 elements.get('history-resize').events.keydown(key('End'));

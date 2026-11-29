@@ -2,7 +2,7 @@
   "name": "knitcode-static",
   "displayName": "knitcode",
   "description": "Explore Python callers, callees, static evidence and Git history with the current KnitCode engine.",
-  "version": "0.4.23",
+  "version": "0.5.0",
   "publisher": "knitcode-local",
   "engines": {
     "vscode": "^1.85.0"
@@ -42,7 +42,10 @@
       "properties": {
         "knitcodeStatic.localDevice": {
           "type": "string",
-          "enum": ["auto", "cpu"],
+          "enum": [
+            "auto",
+            "cpu"
+          ],
           "default": "auto",
           "scope": "application",
           "description": "Use verified CUDA support when available, or force CPU."
@@ -97,8 +100,49 @@
           "minimum": 1,
           "maximum": 300,
           "description": "Maximum Git commits for detailed validation (1-300)."
+        },
+        "knitcodeStatic.localChatEndpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "scope": "application",
+          "description": "Local Ollama server origin. Only HTTP loopback addresses are accepted."
+        },
+        "knitcodeStatic.localChatModel": {
+          "type": "string",
+          "default": "qwen3:8b",
+          "scope": "application",
+          "description": "Downloaded local Ollama model used for B-mode chat. Cloud models are not supported."
+        },
+        "knitcodeStatic.localChatTimeout": {
+          "type": "number",
+          "default": 120000,
+          "minimum": 10000,
+          "maximum": 300000,
+          "scope": "application",
+          "description": "Local chat response timeout in milliseconds."
         }
       }
     }
+  },
+  "scripts": {
+    "build:map": "node scripts/build-code-map.mjs",
+    "test:map": "npm run prepare:test && node --test tests/code-map.test.cjs",
+    "test:map:browser": "npm run prepare:test && node tests/code-map.browser.cjs",
+    "test:summary": "node --test tests/model-gateway.test.cjs tests/summary-view.test.cjs tests/runtime-observation.test.cjs",
+    "test:ui:browser": "npm run prepare:test && node tests/code-map.browser.cjs",
+    "test:startup": "npm run prepare:test && node --test tests/extension-startup.test.cjs",
+    "test:chat": "npm run prepare:test && node --test tests/local-chat.test.cjs tests/chat-context.test.cjs",
+    "watch:map": "node scripts/build-code-map.mjs --watch",
+    "prepare:test": "node scripts/prepare-test-data.mjs",
+    "test": "npm run prepare:test && node --test tests/*.test.cjs"
+  },
+  "dependencies": {
+    "graphology": "0.26.0",
+    "graphology-layout-forceatlas2": "0.10.1",
+    "sigma": "3.0.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.5",
+    "playwright": "1.65.1"
   }
 }

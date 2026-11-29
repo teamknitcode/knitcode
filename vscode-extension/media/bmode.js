@@ -362,24 +362,24 @@
       card.dataset.role = g.roleId;
       if (model.semantic) card.dataset.layer = g.layer;
       card.title = g.description;
-      element('p', g.description, card, 'b-group-description');
+      const description=element('details',undefined,card,'b-card-evidence');element('summary','분류 설명',description);element('p',g.description,description,'b-group-description');
       if (viewStyle === 'roles') element('small', model.semantic ? `${g.layerName} · AST 증거 ${g.codeFiles} · 이름 후보 ${g.pathFiles}` : `코드 근거 ${g.codeFiles} · 경로 추정 ${g.pathFiles} · 미분류 ${g.undecidedFiles}`, card, 'b-source-badge');
       element('span', '↗', head, 'b-group-enter');
       element('p', model.semantic ? `${g.functions}개 심볼 · ${g.files.length}개 파일` : `${g.files.length}개 파일 · ${g.functions}개 함수`, card, 'b-group-meta');
       const chips = element('div', undefined, card, 'b-files');
       if (model.semantic) {
-        for(const id of (g.functionIds || []).slice(0,4)) {
+        for(const id of (g.functionIds || []).slice(0,2)) {
           const fn=model.nodeById.get(id);if(!fn)continue;
           const chip=element('button',truncate(fn.name.split('.').slice(-2).join('.'),27),chips,'b-file-chip',()=>selectFunction(id));
           chip.title=`${fn.file}:${fn.lineno||1}`;
         }
-        if(g.functions>4)element('button',`+ ${g.functions-4}개 심볼`,chips,'b-file-chip b-more-chip',()=>selectGroup(g.id));
+        if(g.functions>2)element('button',`+ ${g.functions-2}개 심볼`,chips,'b-file-chip b-more-chip',()=>selectGroup(g.id));
       } else {
-        for (const f of g.files.slice(0, 5)) {
+        for (const f of g.files.slice(0, 3)) {
           const b = element('button', truncate(f.name, 24), chips, 'b-file-chip' + (f.path === selectedFile ? ' active' : ''), () => selectFile(f.path));
           b.title = f.path;
         }
-        if (g.files.length > 5) element('button', `+ ${g.files.length - 5}개 파일`, chips, 'b-file-chip b-more-chip', () => selectGroup(g.id));
+        if (g.files.length > 3) element('button', `+ ${g.files.length - 3}개 파일`, chips, 'b-file-chip b-more-chip', () => selectGroup(g.id));
       }
       const bottom = element('div', undefined, card, 'b-group-bottom');
       element('span', `↗ 타 영역 호출 ${g.outgoing}개`, bottom);
@@ -483,7 +483,7 @@
     if (selectedFunction) {
       const f = model.nodeById.get(selectedFunction);
       if (!f) { selectedFunction = undefined; detail(); return; }
-      title.textContent = f.name;
+      title.textContent=window.KnitUI?.shortName(f)||f.name;title.title=f.name;
       subtitle.textContent = `${f.file}:${f.lineno || 1} · ${f.type} · 정적 코드 관계`;
       const expl = element('div', undefined, body, 'b-detail-summary');
       element('strong', '함수 관계 근거', expl);
@@ -499,7 +499,7 @@
     if (selectedFile) {
       const file = model.files.get(selectedFile);
       if (!file) { selectedFile = undefined; detail(); return; }
-      title.textContent = file.path;
+      title.textContent=file.path.split('/').pop();title.title=file.path;
       subtitle.textContent = `${group.name} · 파일의 전체 함수 ${file.functions.length}개${model.semantic ? ' (현재 그룹 소속 함수만 아래 표시)' : ''}`;
       if (viewStyle === 'roles') {
         const hint = file.roleAnalysis;
@@ -530,7 +530,7 @@
       const relatedFunctions = model.semantic ? file.functions.filter(n=>model.nodeGroup.get(n.id)===group.id) : file.functions;
       for (const fn of [...relatedFunctions].sort((a,b)=>(a.lineno || 0)-(b.lineno || 0)).slice(0, 80)) {
         const item = element('div', undefined, list, 'b-item');
-        element('button', `${fn.name}()`, item, 'b-item-main', () => selectFunction(fn.id));
+        const symbolButton=element('button',`${window.KnitUI?.shortName(fn)||fn.name}()`,item,'b-item-main',()=>selectFunction(fn.id));symbolButton.title=`${fn.name} · ${fn.file} · ${fn.type}`;if(window.KnitUI){symbolButton.prepend(window.KnitUI.icon(fn.type));symbolButton.classList.add('symbol-typed');}
         element('small', `${fn.lineno || 1}행 · 호출 대상 ${model.outgoingNodes.get(fn.id)||0}개`, item);
         element('button', '코드 ↗', item, 'b-inline-action', () => window.KnitBBridge?.openCode(fn.id));
       }
@@ -560,8 +560,8 @@
       for (const id of (group.functionIds || []).slice(0,90)) {
         const fn=model.nodeById.get(id);if(!fn)continue;
         const item=element('div',undefined,list,'b-item');
-        element('button',fn.name,item,'b-item-main',()=>selectFunction(id));
-        element('small',`${fn.file}:${fn.lineno||1} · ${model.outgoingNodes.get(id)||0}개 호출 후보`,item);
+        const symbolButton=element('button',window.KnitUI?.shortName(fn)||fn.name,item,'b-item-main',()=>selectFunction(id));symbolButton.title=`${fn.name} · ${fn.file} · ${fn.type}`;if(window.KnitUI){symbolButton.prepend(window.KnitUI.icon(fn.type));symbolButton.classList.add('symbol-typed');}
+        const location=element('small',`${fn.file.split('/').pop()}:${fn.lineno||1} · ${model.outgoingNodes.get(id)||0}개 호출 후보`,item);location.title=fn.file;
         element('button','코드 ↗',item,'b-inline-action',()=>window.KnitBBridge?.openCode(id));
       }
       if(group.functionIds.length>90)element('p',`추가 ${group.functionIds.length-90}개 심볼은 A모드에서 확인할 수 있습니다.`,body,'b-placeholder');
@@ -569,7 +569,7 @@
     }
     for (const file of group.files) {
       const item = element('div', undefined, list, 'b-item');
-      element('button', file.path, item, 'b-item-main', () => selectFile(file.path));
+      const fileButton=element('button',file.path.split('/').pop(),item,'b-item-main',()=>selectFile(file.path));fileButton.title=file.path;
       element('small', `함수 ${file.functions.length}개 · ${file.roleAnalysis?.basis==='code'?'AST 근거':file.roleAnalysis?.basis==='callgraph'?'호출 관계 근거':file.roleAnalysis?.basis==='path'?'경로 추정':'미분류'}${file.changes?' · Git 변경 '+file.changes+'회':''}`, item);
       element('button', '펼치기', item, 'b-inline-action', () => selectFile(file.path));
     }
@@ -688,8 +688,8 @@
     $('b-question-answer').textContent='관심 있는 질문이나 지도 속 영역을 선택해보세요.';
     render();
   });
-  document.querySelectorAll('[data-b-question]').forEach(b => b.addEventListener('click', () => ask(b.dataset.bQuestion)));
+  document.querySelectorAll('[data-b-question]').forEach(b => b.addEventListener('click',()=>{ask(b.dataset.bQuestion);window.KnitChat?.suggest(b.textContent.trim());}));
   $('b-open-a').addEventListener('click', () => { if (selectedFunction) window.KnitBBridge?.openA(selectedFunction); });
   $('b-open-code').addEventListener('click', () => { if (selectedFunction) window.KnitBBridge?.openCode(selectedFunction); });
-  window.KnitB = {setData, render, onResize};
+  window.KnitB={setData,render,onResize,getSelection:()=>({nodeId:selectedFunction,file:selectedFile,groupId:selectedGroup,includeTests:showTests,files:(model?.groups.get(selectedGroup)?.files||[]).slice(0,12).map(f=>f.path)})};
 })();

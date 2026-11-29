@@ -65,7 +65,7 @@ function valueFlowEvidence(report, target, digest) {
   return lines.join(' · ');
 }
 
-async function runtimeEvidence(root, traceFile, target, digest, data, calleeIds) {
+async function runtimeEvidence(root, traceFile, target, digest, data, calleeIds, onVerified) {
   let trace;
   try {
     const filename = path.resolve(root, traceFile);
@@ -90,6 +90,7 @@ async function runtimeEvidence(root, traceFile, target, digest, data, calleeIds)
   if (matches.length !== 1 || !Number.isSafeInteger(matches[0].profile_calls) || matches[0].profile_calls < 0)
     return '이번 기록에서 이 함수에 대응하는 실행 관측값을 특정하지 못했습니다.';
   const fn = matches[0];
+  onVerified?.({profileCalls:fn.profile_calls,complete:trace.complete===true});
   const status = trace.complete === true ? '수집 완료' : '부분 기록';
   const lines = [`이번 실행에서 ${target.name}의 프로파일 호출 이벤트 ${fn.profile_calls}회를 관측했습니다 (${status}).`];
   if (Array.isArray(trace.edges)) {

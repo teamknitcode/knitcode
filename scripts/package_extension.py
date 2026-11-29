@@ -1,4 +1,4 @@
-"""Build an installable, dependency-free VSIX with the current Python engine."""
+"""Build an installable, self-contained VSIX with the current Python engine."""
 import argparse
 import json
 from pathlib import Path
@@ -24,12 +24,15 @@ def package(output=None):
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         archive.writestr('extension.vsixmanifest', vsix_manifest)
         archive.writestr('[Content_Types].xml', content_types)
-        for relative in ['package.json', 'extension.js', 'README.md', 'USER_GUIDE_KO.md', 'VISUALIZATION_KO.md', 'media/map.js', 'media/map.css','media/bmode.js', 'media/bmode.css']:
+        for relative in ['package.json', 'extension.js', 'README.md', 'DEVELOPMENT_KO.md', 'USER_GUIDE_KO.md', 'VISUALIZATION_KO.md', 'media/map.js', 'media/map.css','media/bmode.js', 'media/bmode.css', 'media/code-map.js', 'media/code-map.css', 'media/workbench.js', 'media/workbench.css', 'THIRD_PARTY_NOTICES.md']:
             archive.write(source / relative, 'extension/' + relative)
         for directory in ('natural_language', 'media/natural_language'):
             for file in sorted((source / directory).iterdir()):
                 if file.is_file() and file.suffix in {'.js', '.py', '.css'}:
                     archive.write(file, 'extension/' + file.relative_to(source).as_posix())
+        for file in sorted((source / 'docs' / 'notion-ui-share-20261129').rglob('*')):
+            if file.is_file() and file.suffix in {'.md', '.png'}:
+                archive.write(file, 'extension/' + file.relative_to(source).as_posix())
         for file in sorted((source / 'docs' / 'images').glob('*.png')):
             archive.write(file, 'extension/' + file.relative_to(source).as_posix())
         for file in sorted(ROOT.glob('*.py')):

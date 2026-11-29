@@ -83,3 +83,11 @@ coverage.xml
 # VS Code extension packages (build with scripts/package_extension.py)
 dist/
 benchmarks/
+
+# Local webview build dependencies
+/vscode-extension/node_modules/
+
+# Shared extension debugging configuration
+!/vscode-extension/.vscode/
+!/vscode-extension/.vscode/launch.json
+!/vscode-extension/.vscode/tasks.json

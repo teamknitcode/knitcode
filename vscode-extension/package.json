@@ -2,7 +2,7 @@
   "name": "knitcode-static",
   "displayName": "knitcode",
   "description": "Explore Python callers, callees, static evidence and Git history with the current KnitCode engine.",
-  "version": "0.5.0",
+  "version": "0.5.2",
   "publisher": "knitcode-local",
   "icon": "media/icon.png",
   "engines": {
@@ -132,7 +132,7 @@
     "test:summary": "node --test tests/model-gateway.test.cjs tests/summary-view.test.cjs tests/runtime-observation.test.cjs",
     "test:ui:browser": "npm run prepare:test && node tests/code-map.browser.cjs",
     "test:startup": "npm run prepare:test && node --test tests/extension-startup.test.cjs",
-    "test:chat": "npm run prepare:test && node --test tests/local-chat.test.cjs tests/chat-context.test.cjs",
+    "test:chat": "npm run prepare:test && node --test tests/local-chat.test.cjs tests/account-chat.test.cjs tests/chat-context.test.cjs",
     "watch:map": "node scripts/build-code-map.mjs --watch",
     "prepare:test": "node scripts/prepare-test-data.mjs",
     "test": "npm run prepare:test && node --test tests/*.test.cjs"

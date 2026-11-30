@@ -42,7 +42,26 @@ function activate(context) {
           <section class="b-map-panel" aria-label="아키텍처 지도"><div class="b-panel-heading"><div><h2>전체 아키텍처 · 기능별 그룹</h2><p>함수·클래스 단위 역할 후보와 근거가 있는 정적 호출 연결선</p></div><div class="b-toolbar"><label>보기 방식 <select id="b-view-style" aria-label="아키텍처 분류 기준"><option value="roles">역할 계층</option><option value="folders">실제 폴더</option></select></label><label><input id="b-show-tests" type="checkbox"> 테스트 포함</label><button id="b-reset">전체 보기</button></div></div><div id="b-map-scroll" class="b-map-scroll"><div id="b-canvas" class="b-canvas"><svg id="b-links" role="img" aria-label="구성 영역 사이의 호출 관계"></svg><div id="b-group-grid" class="b-group-grid"></div></div></div><p class="b-legend" id="b-legend">영역을 누르면 구성 파일과 함수를 볼 수 있습니다.</p></section>
           <aside class="b-guide" aria-label="프로젝트 탐색 질문"><div class="b-panel-heading"><div><h2>무엇이 궁금한가요?</h2><p>추천 질문으로 로컬 AI 대화를 시작합니다.</p></div></div><div class="b-questions"><button data-b-question="entry">어디서부터 읽을까?</button><button data-b-question="service">핵심 처리 영역은?</button><button data-b-question="data">데이터 저장·조회는 어디서?</button><button data-b-question="external">외부 API 연동은?</button><button data-b-question="connected">어떤 영역이 많이 연결될까?</button><button data-b-question="files">파일이 많은 영역은?</button><button data-b-question="changes">최근 변경된 영역은?</button></div><details class="b-scope"><summary>분류와 연결의 해석 기준</summary><p class="b-disclaimer">기능 이름은 자동 분류 후보이며 AST 근거와 이름 추정을 구분합니다. 연결선은 정적 호출 후보로 실행 순서·데이터 흐름을 증명하지 않습니다.</p></details></aside>
         </div>
-        <section id="b-chat" aria-label="로컬 AI 프로젝트 대화"><div class="chat-heading"><div><h2>프로젝트에 질문하기</h2><p id="b-chat-connection">로컬 모델 연결 확인 중…</p></div><div class="chat-tools"><button id="b-chat-check">연결 확인</button><button id="b-chat-clear">대화 지우기</button></div></div><div id="b-chat-messages" role="log" aria-label="프로젝트 대화"><p class="chat-empty">프로젝트나 선택한 영역에 대해 질문해보세요. 답변에 사용한 파일과 함수 근거를 함께 표시합니다.</p></div><div class="chat-composer"><textarea id="b-chat-input" maxlength="1500" rows="2" aria-label="프로젝트 질문" placeholder="예: 이 프로젝트의 요청 처리 흐름은 어떻게 되나요?"></textarea><button id="b-chat-cancel" hidden>취소</button><button id="b-chat-send">질문하기 ↗</button></div><p id="b-chat-notice" role="status"></p><p class="chat-footer">선택 영역과 관련 소스 일부를 로컬 모델에 전달합니다. Enter로 전송 · Shift+Enter로 줄바꿈. 생성된 설명은 근거 코드와 대조하세요.</p></section><details class="b-answer-panel" aria-label="질문 답변 및 영역 설명"><summary>정적 분석의 빠른 안내</summary><div class="b-answer-heading"><span>QUESTION &amp; AREA INSIGHT</span><h2 id="b-answer-heading">선택한 영역 요약</h2></div><div id="b-question-answer" class="b-question-answer" role="status">관심 있는 질문이나 지도 속 영역을 선택해보세요.</div></details>
+        <section id="b-chat" aria-label="AI 프로젝트 대화">
+          <div class="chat-heading"><h2>프로젝트에 질문하기</h2>
+            <div class="chat-providers" role="group" aria-label="답변 모델 선택">
+              <button data-provider="local" aria-pressed="true">Local</button>
+              <button data-provider="codex" aria-pressed="false">ChatGPT (Codex)</button>
+              <button data-provider="claude" aria-pressed="false">Claude</button>
+            </div>
+          </div>
+          <div class="chat-heading chat-account"><p id="b-chat-connection" role="status">로컬 모델 연결 확인 중…</p>
+            <div class="chat-tools"><button id="b-chat-login" hidden>로그인</button><button id="b-chat-switch" hidden>다른 계정으로 로그인</button><button id="b-chat-check">연결 확인</button><button id="b-chat-clear">대화 지우기</button></div>
+          </div>
+          <div id="b-chat-options" hidden>
+            <label>모델 <select id="b-chat-model"></select></label>
+            <label>추론 깊이 <select id="b-chat-effort"></select></label>
+          </div>
+          <p id="b-chat-scope" class="chat-footer">질문과 관련 소스 일부를 이 컴퓨터의 Ollama에 전달합니다.</p>
+          <div id="b-chat-messages" role="log" aria-label="프로젝트 대화"><p class="chat-empty">프로젝트나 선택한 영역에 대해 질문해보세요. 답변에 사용한 파일과 함수 근거를 함께 표시합니다.</p></div>
+          <div class="chat-composer"><textarea id="b-chat-input" maxlength="1500" rows="2" aria-label="프로젝트 질문" placeholder="예: 이 프로젝트의 요청 처리 흐름은 어떻게 되나요?"></textarea><button id="b-chat-cancel" hidden>취소</button><button id="b-chat-send">질문하기 ↗</button></div>
+          <p id="b-chat-notice" role="status"></p><p class="chat-footer">Enter로 전송 · Shift+Enter로 줄바꿈</p>
+        </section><details class="b-answer-panel" aria-label="질문 답변 및 영역 설명"><summary>정적 분석의 빠른 안내</summary><div class="b-answer-heading"><span>QUESTION &amp; AREA INSIGHT</span><h2 id="b-answer-heading">선택한 영역 요약</h2></div><div id="b-question-answer" class="b-question-answer" role="status">관심 있는 질문이나 지도 속 영역을 선택해보세요.</div></details>
         <section class="b-detail" aria-label="선택한 영역 상세 보기"><div class="b-panel-heading"><div><h2 id="b-selection-title">영역을 선택하세요</h2><p id="b-selection-subtitle">패키지 → 파일 → 함수 순서로 살펴볼 수 있습니다.</p></div><div class="b-detail-actions"><button id="b-open-a" disabled>선택 함수 A 모드에서 보기</button><button id="b-open-code" disabled>소스코드 열기 ↗</button></div></div><div id="b-detail-content" class="b-detail-content"><p class="b-placeholder">지도에서 구성 요소를 선택하면 해당 위치의 파일과 함수가 이곳에 표시됩니다.</p></div></section>
       </section>
       <script nonce="${nonce}" src="${resource('workbench.js')}"></script><script nonce="${nonce}" src="${resource('natural_language/local-view.js')}"></script>

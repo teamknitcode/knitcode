@@ -8,7 +8,7 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
 (async()=>{
  await fs.mkdir(output,{recursive:true});const raw=await fs.readFile(payload),data=JSON.parse(raw);
  const source=await fs.readFile(path.join(root,'vscode-extension/extension.js'),'utf8');
- let html=source.split('panel.webview.html = `')[1].split('`;\n')[0];
+ let html=source.split('panel.webview.html = `')[1].split(/`;\r?\n/)[0];
  html=html.replace(/\$\{resource\('([^']+)'\)\}/g,'/media/$1').replaceAll('${nonce}','map-test').replaceAll('${panel.webview.cspSource}',"'self'");
  html=html.replace("worker-src 'self' blob:;","worker-src 'self' blob:; connect-src 'self';");
  const shim=`<script nonce="map-test">window.previewMessages=[];window.acquireVsCodeApi=()=>({getState:()=>({}),setState:()=>{},postMessage:m=>{window.previewMessages.push(m);if(m.type.startsWith('chat'))window.knitChatHost?.(m);if(m.type==='ready')fetch('/analysis.json').then(r=>r.json()).then(data=>window.dispatchEvent(new MessageEvent('message',{data:{type:'data',data}})));}});</script>`;
@@ -86,6 +86,52 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
    assert(await page.evaluate(token=>window.previewMessages.some(m=>m.type==='roleLocalOpen'&&m.token===token),summary.token));
   }
   await page.locator('#mode-b').click();assert(await page.locator('#b-mode').isVisible());
+  if (!liveChat) {
+    const toggle = name => page.locator('.chat-providers').getByRole('button', {name, exact: true});
+    const emit = data => page.evaluate(message => window.dispatchEvent(new MessageEvent('message', {data: message})), data);
+    const draft = page.locator('#b-chat-input');
+    await draft.fill('로컬 질문 초안');
+    await toggle('ChatGPT (Codex)').click();
+    assert.equal(await draft.inputValue(), '');
+    await emit({type:'chatConnection', provider:'local', ok:true, model:'Ollama'});
+    assert(await page.locator('#b-chat-send').isDisabled());
+    await page.locator('#b-chat-login').click();
+    assert(await page.evaluate(() => window.previewMessages.some(m => m.type === 'chatLogin' && m.provider === 'codex')));
+    const codexStatus={type:'chatConnection',provider:'codex',ok:true,model:'ChatGPT (Codex)',
+      models:[{id:'sample',name:'Sample model',efforts:['low','high']}]};
+    await emit(codexStatus);
+    assert(await page.locator('#b-chat-switch').isVisible());
+    await page.locator('#b-chat-model').selectOption('sample');
+    await page.locator('#b-chat-effort').selectOption('high');
+    await draft.fill('코드 설명');
+    await page.locator('#b-chat-send').click();
+    assert(await page.evaluate(()=>window.previewMessages.some(m=>m.type==='chatAsk'&&m.options.modelId==='sample'&&m.options.effort==='high')));
+    assert(await toggle('Claude').isDisabled());
+    await emit({type:'chatState', provider:'codex', state:'complete', requestId:'chat-1', text:'예시 답변',
+      sources:[{id:'E1', file:'example.py', start:1, title:'예시'}]});
+    await toggle('Claude').click();
+    await emit({type:'chatConnection',provider:'claude',ok:true,model:'Sonnet',defaultId:'sonnet',models:[{id:'sonnet',name:'Sonnet',efforts:[]}]});
+    assert.equal(await page.locator('#b-chat-model').inputValue(),'sonnet');
+    assert(await page.locator('#b-chat-effort').isDisabled());
+    assert.equal(await page.locator('.chat-answer').count(), 0);
+    assert.match(await page.locator('#b-chat-scope').textContent(), /GitHub Copilot/);
+    await toggle('Local').click();
+    assert(await page.locator('#b-chat-options').isHidden());
+    assert.equal(await draft.inputValue(), '로컬 질문 초안');
+    await toggle('ChatGPT (Codex)').click();
+    await emit(codexStatus);
+    assert.equal(await page.locator('#b-chat-model').inputValue(),'sample');
+    assert.equal(await page.locator('#b-chat-effort').inputValue(),'high');
+    await page.getByRole('button', {name:'example.py:1'}).click();
+    assert(await page.evaluate(() => window.previewMessages.some(m => m.type === 'chatOpen' && m.provider === 'codex' && m.sourceId === 'E1')));
+    await page.locator('#b-chat-switch').click();
+    assert(await page.evaluate(()=>window.previewMessages.some(m=>m.type==='chatSwitchAccount'&&m.provider==='codex')));
+    assert(await page.locator('#b-chat-send').isDisabled());
+    await emit({type:'chatReset',provider:'codex'});await emit({type:'chatAccountChanged',provider:'codex'});await emit(codexStatus);
+    assert.equal(await page.locator('#b-chat-model').inputValue(),'');
+    assert.equal(await page.locator('.chat-answer').count(),0);
+    await toggle('Local').click();
+  }
   await page.locator('#mode-map').click();await page.waitForTimeout(150);state=await inspect();assert.equal(state.selected,second.id);assert.equal(JSON.stringify(state.positions),frozen);
   await select(first);await until(()=>!window.KnitCodeMap.inspect().flightRunning);await page.waitForTimeout(100);
   await page.screenshot({path:path.join(output,'focus-dark.png')});

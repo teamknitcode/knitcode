@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "text": {"type": "string"},
+    "sourceIds": {"type": "array", "items": {"type": "string"}, "maxItems": 8}
+  },
+  "required": ["text", "sourceIds"],
+  "additionalProperties": false
+}

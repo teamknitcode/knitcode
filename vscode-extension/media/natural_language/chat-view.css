@@ -1,5 +1,14 @@
 #b-chat {scroll-margin:20px;margin:20px 0;padding:20px;background:var(--ui-surface);border-radius:8px;}
 .chat-heading {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;}
+.chat-providers {display:inline-flex;flex-wrap:wrap;gap:2px;padding:3px;background:var(--ui-bg);border:1px solid var(--ui-border);border-radius:7px;}
+.chat-providers button {padding:5px 10px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--ui-muted);font-size:13px;}
+.chat-providers button[aria-pressed="true"] {border-color:var(--ui-accent);background:var(--ui-surface);color:var(--ui-text);font-weight:600;}
+.chat-account {margin-top:10px;}
+#b-chat-options:not([hidden]) {display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:10px;}
+#b-chat-options label {display:flex;align-items:center;gap:6px;color:var(--ui-muted);font-size:13px;}
+#b-chat-options select {max-width:100%;padding:4px 8px;background:var(--ui-bg);color:var(--ui-text);border:1px solid var(--ui-border);border-radius:4px;}
+.chat-account .chat-tools {flex-wrap:wrap;}
+.chat-account p {flex:1;min-width:150px;}
 #b-chat h2 {font-size:19px;margin:0;font-weight:550;}
 .chat-heading p {font-size:13px;color:var(--ui-muted);margin:5px 0 0;}
 .chat-tools {display:flex;gap:4px;}.chat-tools button {font-size:13px;padding:5px 8px;border:0;}

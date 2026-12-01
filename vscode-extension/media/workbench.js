@@ -7,6 +7,7 @@
     function:'M16 4h-3l-4 16H6 M7 9h9', method:'M7 5v14 M17 5v14 M7 12h10',
     class:'M8 4H4v16h4 M16 4h4v16h-4 M10 8l4 4-4 4', module:'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
     map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+    search:'M21 21l-5-5 M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0', focus:'M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5 M12 9v6 M9 12h6',
     source:'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
     callers:'M4 5h5v5 M4 19h5v-5 M9 8l5 4-5 4 M14 12h7',
     callees:'M3 12h7 M10 12l5-5 M10 12l5 5 M15 3v5h5 M15 16v5h5',

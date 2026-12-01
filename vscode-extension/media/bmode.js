@@ -291,18 +291,21 @@
     activeQuestion = ''; highlight = new Set([id]);
     for(const link of model.edges)if(link.a===id)highlight.add(link.b);else if(link.b===id)highlight.add(link.a);
     render();
+    $('b-detail-content').closest('.b-detail').scrollTop = 0;
   }
   function selectFile(path) {
     const f = model?.files.get(path); if (!f) return;
     selectedGroup = f.groups?.has(selectedGroup) ? selectedGroup : f.group; selectedFile = path; selectedFunction = undefined;
     activeQuestion = ''; highlight = new Set([f.group]);
     render();
+    $('b-detail-content').closest('.b-detail').scrollTop = 0;
   }
   function selectFunction(id) {
     const n = model?.nodeById.get(id); if (!n || !model.files.has(n.file)) return;
     selectedGroup = model.nodeGroup?.get(id) || model.files.get(n.file).group; selectedFile = n.file; selectedFunction = id;
     activeQuestion = ''; highlight = new Set([selectedGroup]);
     render();
+    $('b-detail-content').closest('.b-detail').scrollTop = 0;
   }
   function renderGraph() {
     const box = $('b-group-grid'); box.replaceChildren();
@@ -363,25 +366,9 @@
       card.dataset.role = g.roleId;
       if (model.semantic) card.dataset.layer = g.layer;
       card.title = g.description;
-      const description=element('details',undefined,card,'b-card-evidence');element('summary','분류 설명',description);element('p',g.description,description,'b-group-description');
-      if (viewStyle === 'roles') element('small', model.semantic ? `${g.layerName} · AST 증거 ${g.codeFiles} · 이름 후보 ${g.pathFiles}` : `코드 근거 ${g.codeFiles} · 경로 추정 ${g.pathFiles} · 미분류 ${g.undecidedFiles}`, card, 'b-source-badge');
+      if (viewStyle === 'roles' && model.semantic) element('small', g.layerName, card, 'b-source-badge');
       element('span', '↗', head, 'b-group-enter');
       element('p', model.semantic ? `${g.functions}개 심볼 · ${g.files.length}개 파일` : `${g.files.length}개 파일 · ${g.functions}개 함수`, card, 'b-group-meta');
-      const chips = element('div', undefined, card, 'b-files');
-      if (model.semantic) {
-        for(const id of (g.functionIds || []).slice(0,2)) {
-          const fn=model.nodeById.get(id);if(!fn)continue;
-          const chip=element('button',truncate(fn.name.split('.').slice(-2).join('.'),27),chips,'b-file-chip',()=>selectFunction(id));
-          chip.title=`${fn.file}:${fn.lineno||1}`;
-        }
-        if(g.functions>2)element('button',`+ ${g.functions-2}개 심볼`,chips,'b-file-chip b-more-chip',()=>selectGroup(g.id));
-      } else {
-        for (const f of g.files.slice(0, 3)) {
-          const b = element('button', truncate(f.name, 24), chips, 'b-file-chip' + (f.path === selectedFile ? ' active' : ''), () => selectFile(f.path));
-          b.title = f.path;
-        }
-        if (g.files.length > 3) element('button', `+ ${g.files.length - 3}개 파일`, chips, 'b-file-chip b-more-chip', () => selectGroup(g.id));
-      }
       const bottom = element('div', undefined, card, 'b-group-bottom');
       element('span', `↗ 타 영역 호출 ${g.outgoing}개`, bottom);
       if (g.changes) element('span', `Git 변경 ${g.changes}회`, bottom);
@@ -537,6 +524,25 @@
     };
     draw(root, parent, 0);
   }
+  function groupShortcuts(g, card) {
+      const description=element('details',undefined,card,'b-card-evidence');element('summary','분류 설명',description);element('p',g.description,description,'b-group-description');
+      if (viewStyle === 'roles') element('small', model.semantic ? `${g.layerName} · AST 증거 ${g.codeFiles} · 이름 후보 ${g.pathFiles}` : `코드 근거 ${g.codeFiles} · 경로 추정 ${g.pathFiles} · 미분류 ${g.undecidedFiles}`, card, 'b-source-badge');
+      const chips = element('div', undefined, card, 'b-files');
+      if (model.semantic) {
+        for(const id of (g.functionIds || []).slice(0,2)) {
+          const fn=model.nodeById.get(id);if(!fn)continue;
+          const chip=element('button',truncate(fn.name.split('.').slice(-2).join('.'),27),chips,'b-file-chip',()=>selectFunction(id));
+          chip.title=`${fn.file}:${fn.lineno||1}`;
+        }
+        if(g.functions>2)element('button',`+ ${g.functions-2}개 심볼`,chips,'b-file-chip b-more-chip',()=>$('b-detail-content').querySelector('.b-detail-list-head')?.scrollIntoView({block:'nearest'}));
+      } else {
+        for (const f of g.files.slice(0, 3)) {
+          const b = element('button', truncate(f.name, 24), chips, 'b-file-chip' + (f.path === selectedFile ? ' active' : ''), () => selectFile(f.path));
+          b.title = f.path;
+        }
+        if (g.files.length > 3) element('button', `+ ${g.files.length - 3}개 파일`, chips, 'b-file-chip b-more-chip', () => $('b-detail-content').querySelector('.b-detail-list-head')?.scrollIntoView({block:'nearest'}));
+      }
+  }
   function detail() {
     const body = $('b-detail-content'); body.replaceChildren();
     const title = $('b-selection-title'), subtitle = $('b-selection-subtitle');
@@ -614,6 +620,7 @@
     subtitle.textContent = `파일 ${group.files.length}개 · 함수 ${group.functions}개 · 다른 영역 호출 관계 ${group.outgoingGroups.size + group.incomingGroups.size}개 방향`;
     const expl = element('div', undefined, body, 'b-detail-summary');
     element('strong', '구성 영역 요약', expl);
+    groupShortcuts(group, expl);
     element('p', model.semantic ? `${group.layerName} · ${group.functions}개 심볼이 이 기능 영역의 후보입니다. AST 직접 근거 ${group.codeFiles}개, 이름 단서 ${group.pathFiles}개. 역할은 자동 분류 결과이며 개별 심볼에서 확인할 수 있습니다.` : viewStyle === 'roles' ? `${group.description}. AST 코드 사용 근거 ${group.codeFiles}개 파일 · 경로명 추정 ${group.pathFiles}개 파일 · 미분류 ${group.undecidedFiles}개 파일. 실제 역할은 검증이 필요합니다.` : '같은 최상위 경로의 파일을 묶었습니다. 영역 이름은 실제 디렉터리에서 가져왔습니다.', expl);
     if (viewStyle === 'roles') {
       const evidenceText = [...group.evidence].filter(x=>x!=='일치하는 경로 규칙 없음').slice(0,7).join(', ');

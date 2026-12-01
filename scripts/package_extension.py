@@ -15,16 +15,16 @@ def package(output=None):
         output = ROOT / 'dist' / f"{manifest['name']}-{version}.vsix"
     vsix_manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
-<Metadata><Identity Language="en-US" Id="{manifest['name']}" Version="{version}" Publisher="knitcode-local"/><DisplayName>{manifest['displayName']}</DisplayName><Description xml:space="preserve">Python code relationships and Git evidence</Description><Tags>python,visualization</Tags><Categories>Visualization</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties></Metadata>
+<Metadata><Identity Language="en-US" Id="{manifest['name']}" Version="{version}" Publisher="knitcode-local"/><DisplayName>{manifest['displayName']}</DisplayName><Description xml:space="preserve">Python code relationships and Git evidence</Description><Tags>python,visualization</Tags><Categories>Visualization</Categories><GalleryFlags>Public</GalleryFlags><Properties><Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.85.0"/><Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/></Properties><Icon>extension/media/icon.png</Icon></Metadata>
 <Installation><InstallationTarget Id="Microsoft.VisualStudio.Code"/></Installation>
-<Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/></Assets></PackageManifest>'''
-    content_types = '''<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="css" ContentType="text/css"/><Default Extension="py" ContentType="text/plain"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="png" ContentType="image/png"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>'''
+<Dependencies/><Assets><Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true"/><Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/media/icon.png" Addressable="true"/></Assets></PackageManifest>'''
+    content_types = '''<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="json" ContentType="application/json"/><Default Extension="js" ContentType="application/javascript"/><Default Extension="css" ContentType="text/css"/><Default Extension="py" ContentType="text/plain"/><Default Extension="md" ContentType="text/markdown"/><Default Extension="png" ContentType="image/png"/><Default Extension="svg" ContentType="image/svg+xml"/><Default Extension="vsixmanifest" ContentType="text/xml"/></Types>'''
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, 'w', ZIP_DEFLATED) as archive:
         archive.writestr('extension.vsixmanifest', vsix_manifest)
         archive.writestr('[Content_Types].xml', content_types)
-        for relative in ['package.json', 'extension.js', 'README.md', 'DEVELOPMENT_KO.md', 'USER_GUIDE_KO.md', 'VISUALIZATION_KO.md', 'media/map.js', 'media/map.css','media/bmode.js', 'media/bmode.css', 'media/code-map.js', 'media/code-map.css', 'media/workbench.js', 'media/workbench.css', 'THIRD_PARTY_NOTICES.md']:
+        for relative in ['package.json', 'extension.js', 'README.md', 'DEVELOPMENT_KO.md', 'USER_GUIDE_KO.md', 'VISUALIZATION_KO.md', 'media/map.js', 'media/map.css','media/bmode.js', 'media/bmode.css', 'media/code-map.js', 'media/code-map.css', 'media/workbench.js', 'media/workbench.css', 'media/icon.png', 'media/icon.svg', 'THIRD_PARTY_NOTICES.md']:
             archive.write(source / relative, 'extension/' + relative)
         for directory in ('natural_language', 'media/natural_language'):
             for file in sorted((source / directory).iterdir()):

@@ -355,7 +355,8 @@
       const parent = cols[level.get(g.id) || 0];
       const active = selectedGroup === g.id;
       const dim = highlight.size && !highlight.has(g.id);
-      const card = element('article', undefined, parent, 'b-group' + (active ? ' is-selected' : '') + (dim ? ' is-dim' : ''));
+      const hit = highlight.size && highlight.has(g.id);
+      const card = element('article', undefined, parent, 'b-group' + (active ? ' is-selected' : '') + (dim ? ' is-dim' : '') + (hit ? ' is-hit' : ''));
       card.dataset.groupId = g.id;
       const head = element('button', undefined, card, 'b-group-title', () => selectGroup(g.id));
       element('span', g.name, head, 'b-group-name');
@@ -468,6 +469,74 @@
     $('b-open-a').disabled = !selectedFunction;
     $('b-open-code').disabled = !selectedFunction;
   }
+  // Trees for the detail panel: folders → files, and file → class → methods, one compact line each.
+  function treeIcon(type, parent) {
+    if (window.KnitUI) parent.append(window.KnitUI.icon(type === 'method' ? 'method' : type === 'class' ? 'class' : type === 'file' ? 'file-fill' : type === 'folder' ? 'folder-fill' : 'function'));
+  }
+  function fnRow(fn, parent) {
+    const row = element('li', undefined, parent, 'b-fn-row');
+    treeIcon(fn.type, row);
+    element('button', fn.name.split('.').pop() + '()', row, 'b-fn-name', () => selectFunction(fn.id)).title = `${fn.name} · ${fn.file}:${fn.lineno || 1}`;
+    element('small', `${fn.lineno || 1}행 · 호출 대상 ${model.outgoingNodes.get(fn.id) || 0}개`, row, 'b-fn-meta');
+    element('button', '코드 ↗', row, 'b-inline-action', () => window.KnitBBridge?.openCode(fn.id));
+  }
+  // Functions of one file: top-level functions first, then each class with its methods.
+  function classTree(fns, parent, openLimit = 12) {
+    const owners = new Map(), top = [];
+    for (const fn of [...fns].sort((a, b) => (a.lineno || 0) - (b.lineno || 0))) {
+      if (fn.type === 'method') { const owner = fn.name.split('.').slice(0, -1).join('.'); if (!owners.has(owner)) owners.set(owner, []); owners.get(owner).push(fn); }
+      else top.push(fn);
+    }
+    for (const fn of top) fnRow(fn, parent);
+    for (const [owner, methods] of owners) {
+      const cls = (source.nodes || []).find(n => n.type === 'class' && n.name === owner);
+      const li = element('li', undefined, parent, 'b-tree-dir');
+      const box = element('details', undefined, li); box.open = owners.size <= 3 || methods.length <= openLimit;
+      const sum = element('summary', undefined, box);
+      treeIcon('class', sum);
+      element('span', owner.split('.').pop(), sum, 'b-tree-class-name').title = owner;
+      element('small', `메서드 ${methods.length}개${cls?.lineno ? ` · ${cls.lineno}행` : ''}`, sum);
+      if (cls) element('button', '코드 ↗', sum, 'b-inline-action', event => { event.preventDefault(); window.KnitBBridge?.openCode(cls.id); }).title = '클래스 정의 열기';
+      const ul = element('ul', undefined, box, 'b-tree-children');
+      for (const fn of methods) fnRow(fn, ul);
+    }
+  }
+  // Files of an area as a folder tree, like the `tree` command.
+  function folderTree(files, parent) {
+    const root = {dirs: new Map(), files: []};
+    for (const file of files) {
+      const parts = file.path.split('/'); let node = root;
+      for (const dir of parts.slice(0, -1)) { if (!node.dirs.has(dir)) node.dirs.set(dir, {dirs: new Map(), files: []}); node = node.dirs.get(dir); }
+      node.files.push(file);
+    }
+    const totals = node => {
+      const sub = [...node.dirs.values()].map(totals);
+      return node.total = {files: node.files.length + sub.reduce((a, t) => a + t.files, 0), changes: node.files.reduce((a, f) => a + (f.changes || 0), 0) + sub.reduce((a, t) => a + t.changes, 0)};
+    };
+    totals(root);
+    const draw = (node, into, depth) => {
+      const list = element('ul', undefined, into, depth ? 'b-tree-children' : 'b-tree');
+      for (const [name, child] of [...node.dirs].sort((a, b) => a[0].localeCompare(b[0]))) {
+        // A folder holding only one sub-folder is shown as one line (src/flask/).
+        let label = name + '/', inner = child;
+        while (!inner.files.length && inner.dirs.size === 1) { const [n2, c2] = [...inner.dirs][0]; label += n2 + '/'; inner = c2; }
+        const li = element('li', undefined, list, 'b-tree-dir');
+        const box = element('details', undefined, li); box.open = true;
+        const sum = element('summary', undefined, box);
+        treeIcon('folder', sum);
+        element('span', label, sum, 'b-tree-dir-name');
+        element('small', `파일 ${inner.total.files}개${inner.total.changes ? ` · Git 변경 ${inner.total.changes}회` : ''}`, sum);
+        draw(inner, box, depth + 1);
+      }
+      for (const file of [...node.files].sort((a, b) => a.path.localeCompare(b.path))) {
+        const li = element('li', undefined, list, 'b-tree-file');
+        treeIcon('file', li);
+        element('button', file.path.split('/').pop(), li, 'b-tree-file-name', () => selectFile(file.path)).title = `${file.path} · 눌러서 함수 보기`;
+        element('small', `함수 ${file.functions.length}개${file.changes ? ` · Git 변경 ${file.changes}회` : ''}`, li);
+      }
+    };
+    draw(root, parent, 0);
+  }
   function detail() {
     const body = $('b-detail-content'); body.replaceChildren();
     const title = $('b-selection-title'), subtitle = $('b-selection-subtitle');
@@ -524,17 +593,21 @@
         }
         element('small', '이 분류는 코드 구문을 기반으로 한 후보이며 실제 동작을 증명하지 않습니다.', exp);
       }
-      const list = element('div', undefined, body, 'b-detail-list');
-      element('button', `← ${group.name} 전체 파일`, list, 'b-back-detail', () => selectGroup(group.id));
-      if (!file.functions.length) element('p', '분석된 함수 정의가 없습니다.', list, 'b-placeholder');
-      const relatedFunctions = model.semantic ? file.functions.filter(n=>model.nodeGroup.get(n.id)===group.id) : file.functions;
-      for (const fn of [...relatedFunctions].sort((a,b)=>(a.lineno || 0)-(b.lineno || 0)).slice(0, 80)) {
-        const item = element('div', undefined, list, 'b-item');
-        const symbolButton=element('button',`${window.KnitUI?.shortName(fn)||fn.name}()`,item,'b-item-main',()=>selectFunction(fn.id));symbolButton.title=`${fn.name} · ${fn.file} · ${fn.type}`;if(window.KnitUI){symbolButton.prepend(window.KnitUI.icon(fn.type));symbolButton.classList.add('symbol-typed');}
-        element('small', `${fn.lineno || 1}행 · 호출 대상 ${model.outgoingNodes.get(fn.id)||0}개`, item);
-        element('button', '코드 ↗', item, 'b-inline-action', () => window.KnitBBridge?.openCode(fn.id));
-      }
-      if (file.functions.length > 80) element('p', `최대 80개 함수를 표시합니다. 나머지 ${file.functions.length-80}개는 A 모드에서 탐색하세요.`, body, 'b-placeholder');
+      element('button', `← ${group.name} 전체 파일로 돌아가기`, body, 'b-back-link', () => selectGroup(group.id));
+      const fns = model.semantic ? file.functions.filter(n=>model.nodeGroup.get(n.id)===group.id) : file.functions;
+      const head = element('div', undefined, body, 'b-detail-list-head');
+      element('strong', `${file.path.split('/').pop()} 안의 함수 ${fns.length}개`, head);
+      element('small', '클래스별로 묶었어요 · 이름을 누르면 함수 정보를, 코드 ↗를 누르면 소스를 열어요', head);
+      if (!fns.length) { element('p', '분석된 함수 정의가 없어요.', body, 'b-placeholder'); setActions(); return; }
+      const box = element('div', undefined, body, 'b-tree-box');
+      const rootUl = element('ul', undefined, box, 'b-tree');
+      const fileLi = element('li', undefined, rootUl, 'b-tree-dir');
+      const fileBox = element('details', undefined, fileLi); fileBox.open = true;
+      const fileSum = element('summary', undefined, fileBox);
+      treeIcon('file', fileSum);
+      element('span', file.path.split('/').pop(), fileSum, 'b-tree-dir-name');
+      element('small', `${file.path} · 함수 ${fns.length}개${file.changes ? ` · Git 변경 ${file.changes}회` : ''}`, fileSum);
+      classTree(fns, element('ul', undefined, fileBox, 'b-tree-children'));
       setActions(); return;
     }
     title.textContent = group.name;
@@ -555,24 +628,33 @@
         element('button', `${r.a===group.id?'→':'←'} ${other?.name||'영역'} · ${r.count}개 호출 후보 보기`, rel,'b-related-link', () => showEdgeEvidence(r));
       }
     }
-    const list = element('div', undefined, body, 'b-detail-list');
+    const listHead = element('div', undefined, body, 'b-detail-list-head');
     if (model.semantic) {
-      for (const id of (group.functionIds || []).slice(0,90)) {
-        const fn=model.nodeById.get(id);if(!fn)continue;
-        const item=element('div',undefined,list,'b-item');
-        const symbolButton=element('button',window.KnitUI?.shortName(fn)||fn.name,item,'b-item-main',()=>selectFunction(id));symbolButton.title=`${fn.name} · ${fn.file} · ${fn.type}`;if(window.KnitUI){symbolButton.prepend(window.KnitUI.icon(fn.type));symbolButton.classList.add('symbol-typed');}
-        const location=element('small',`${fn.file.split('/').pop()}:${fn.lineno||1} · ${model.outgoingNodes.get(id)||0}개 호출 후보`,item);location.title=fn.file;
-        element('button','코드 ↗',item,'b-inline-action',()=>window.KnitBBridge?.openCode(id));
+      // Area functions grouped by file, each file as its own class tree.
+      const ids = (group.functionIds || []).filter(id => model.nodeById.has(id));
+      element('strong', `이 영역의 함수·클래스 ${ids.length}개`, listHead);
+      element('small', '파일 → 클래스 → 메서드 순으로 묶었어요', listHead);
+      const byFile = new Map();
+      for (const id of ids) { const fn = model.nodeById.get(id); if (!byFile.has(fn.file)) byFile.set(fn.file, []); byFile.get(fn.file).push(fn); }
+      const box = element('div', undefined, body, 'b-tree-box');
+      const rootUl = element('ul', undefined, box, 'b-tree');
+      let shown = 0;
+      for (const [path, fns] of [...byFile].sort((a, b) => b[1].length - a[1].length)) {
+        const file = model.files.get(path);
+        const li = element('li', undefined, rootUl, 'b-tree-dir');
+        const fileBox = element('details', undefined, li); fileBox.open = shown < 3;
+        const sum = element('summary', undefined, fileBox);
+        treeIcon('file', sum);
+        element('span', path.split('/').pop(), sum, 'b-tree-dir-name').title = path;
+        element('small', `${path} · 함수 ${fns.length}개${file?.changes ? ` · Git 변경 ${file.changes}회` : ''}`, sum);
+        classTree(fns, element('ul', undefined, fileBox, 'b-tree-children'));
+        shown++;
       }
-      if(group.functionIds.length>90)element('p',`추가 ${group.functionIds.length-90}개 심볼은 A모드에서 확인할 수 있습니다.`,body,'b-placeholder');
       setActions();return;
     }
-    for (const file of group.files) {
-      const item = element('div', undefined, list, 'b-item');
-      const fileButton=element('button',file.path.split('/').pop(),item,'b-item-main',()=>selectFile(file.path));fileButton.title=file.path;
-      element('small', `함수 ${file.functions.length}개 · ${file.roleAnalysis?.basis==='code'?'AST 근거':file.roleAnalysis?.basis==='callgraph'?'호출 관계 근거':file.roleAnalysis?.basis==='path'?'경로 추정':'미분류'}${file.changes?' · Git 변경 '+file.changes+'회':''}`, item);
-      element('button', '펼치기', item, 'b-inline-action', () => selectFile(file.path));
-    }
+    element('strong', `이 영역의 전체 파일 ${group.files.length}개`, listHead);
+    element('small', '폴더별로 묶었어요 · 폴더 이름을 누르면 접고 펼 수 있어요', listHead);
+    folderTree(group.files, element('div', undefined, body, 'b-tree-box'));
     setActions();
   }
   function ask(question) {

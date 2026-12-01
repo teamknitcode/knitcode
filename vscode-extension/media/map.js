@@ -111,7 +111,7 @@ function tree() {
     const detail=el('details',undefined,parent);detail.className='explorer-group explorer-'+kind;
     detail.open=!!query||(changed&&open)||(explorerOpen.has(key)?explorerOpen.get(key):open);detail.style.setProperty('--tree-level',level);
     const summary=el('summary',undefined,detail);summary.title=key.replace(/^(folder|file|class):/,'');
-    if(window.KnitUI)summary.append(window.KnitUI.icon(kind));el('span',label,summary);
+    if(window.KnitUI)summary.append(window.KnitUI.icon(kind==='folder'?'folder-fill':kind==='file'?'file-fill':kind));el('span',label,summary);
     detail.addEventListener('toggle',()=>explorerOpen.set(key,detail.open));return {detail,summary};
   }
   for(const file of data.nodes.filter(n=>n.type==='file').sort((a,b)=>a.file.localeCompare(b.file))){
@@ -125,8 +125,8 @@ function tree() {
     }
     const level=parts.length-1,g=group(parent,'file:'+file.file,parts.at(-1),level,selectedNode?.file===file.file,'file');
     if(selectedNode?.file===file.file)g.summary.className='selected-file';
-    const fileButton=el('button','파일 변경 맥락',g.detail,()=>choose(file.id));fileButton.className='file-link';fileButton.title=file.file;
-    fileButton.style.setProperty('--tree-level',level+1);
+    // The file's own screen opens from a small button on the file row instead of an extra tree line.
+    const fileButton=el('button','파일 보기',g.summary,event=>{event?.preventDefault?.();event?.stopPropagation?.();choose(file.id);});fileButton.className='file-open';fileButton.title=`${file.file} · 파일 화면과 변경 맥락 보기`;
     const classes=children.filter(n=>n.type==='class'),classGroups=new Map();
     const classParent=node=>classes.filter(c=>c.id!==node.id&&c.lineno<node.lineno&&c.navigation_metadata?.end_lineno>=node.navigation_metadata?.end_lineno).sort((a,b)=>b.lineno-a.lineno)[0];
     function classGroup(cls){
@@ -135,7 +135,7 @@ function tree() {
       const cg=group(parentGroup.detail,'class:'+cls.id,cls.name.split('.').pop(),parentGroup.level+1,selectedNode?.id===cls.id||(selectedNode?.file===cls.file&&selectedNode.lineno>=cls.lineno&&selectedNode.navigation_metadata?.end_lineno<=cls.navigation_metadata?.end_lineno),'class');
       cg.level=parentGroup.level+1;classGroups.set(cls.id,cg);return cg;
     }
-    for(const node of children.filter(n=>matches(file)||matches(n)||classes.some(c=>matches(c)&&classParent(n)?.id===c.id)).sort((a,b)=>a.lineno-b.lineno)){
+    for(const node of children.filter(n=>n.type!=='module').filter(n=>matches(file)||matches(n)||classes.some(c=>matches(c)&&classParent(n)?.id===c.id)).sort((a,b)=>a.lineno-b.lineno)){
       const owner=classParent(node),container=node.type==='class'?classGroup(node):owner?classGroup(owner):{detail:g.detail,level};
       const label=owner?node.name.split('.').pop():window.KnitUI?.shortName(node)||node.name.split('.').slice(node.type==='method'?-2:-1).join('.');
       const isClass=node.type==='class';
@@ -174,7 +174,10 @@ function functionChanges() {
 function card(id, parent, center = false) {
   const node = index.get(id);
   const box = el('article', undefined, parent); box.className = 'card' + (center ? ' center' : ''); box.dataset.nodeId = id;
-  el('small', node.type.toUpperCase(), box);
+  // Card kind: coloured letter badge plus the Korean name of the kind.
+  const kindLine = el('small', undefined, box); kindLine.className = 'card-kind';
+  if (window.KnitUI) kindLine.append(window.KnitUI.icon(node.type));
+  el('span', {function: '함수', method: '메서드', class: '클래스', lambda: '람다', file: '파일', module: '모듈'}[node.type] || node.type, kindLine);
   const changes = functionChanges()?.get(id);
   if (changes) {
     box.className += ' changed';
@@ -657,7 +660,8 @@ function showMap(on) {
   mapMode = on;
   for (const id of ['focus', 'flow-controls', 'flow', 'evidence']) $(id).hidden = on;
   $('project-map').hidden = !on;
-  $('toggle-map').textContent = on ? '함수 화면 보기' : '프로젝트 지도';
+  $('toggle-map').textContent = on ? '함수 흐름 보기 →' : '← 프로젝트 지도';
+  $('toggle-map').title = on ? '선택한 함수를 부르는 곳과 부르는 대상을 단계별로 봐요' : '파일 상자로 된 프로젝트 전체 지도로 돌아가요';
   $('toggle-map').setAttribute('aria-pressed', String(on));
   $('layout').classList.toggle('map-mode', on);
   if (!on) $('focus').before?.($('breadcrumbs'));
@@ -858,7 +862,16 @@ const GESTURE_SPEEDS = {
 };
 let gestureSpeed = 'normal';
 function setupZoom(zoom, svg, view, width, height, controls) {
+  // Keep the drawing on screen: panning stops at the map's edges instead of sliding it out of view.
+  const clamp = v => {
+    const pad = 10, W = svg.clientWidth, H = svg.clientHeight;
+    if (!W || !H) return v;
+    const range = (size, viewSize) => { const far = viewSize - size * v.k - pad; return [Math.min(pad, far), Math.max(pad, far)]; };
+    const [x0, x1] = range(width, W), [y0, y1] = range(height, H);
+    return {k: v.k, x: Math.min(x1, Math.max(x0, v.x)), y: Math.min(y1, Math.max(y0, v.y))};
+  };
   const apply = () => {
+    zoom.view = clamp(zoom.view);
     view.setAttribute('transform', `translate(${zoom.view.x} ${zoom.view.y}) scale(${zoom.view.k})`);
     controls.value.textContent = `${Math.round(zoom.view.k * 100)}%`;
     zoom.onZoom?.(zoom.view.k);
@@ -882,7 +895,6 @@ function setupZoom(zoom, svg, view, width, height, controls) {
   };
   if (zoom.view) apply(); else fit(!zoom.startWide);
   svg.addEventListener('wheel', event => {
-    event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? svg.clientHeight : 1;
     const speed = GESTURE_SPEEDS[gestureSpeed];
     if (event.ctrlKey || event.metaKey) {
@@ -894,9 +906,13 @@ function setupZoom(zoom, svg, view, width, height, controls) {
       zoomAt(Math.exp(exponent), event.clientX - box.left, event.clientY - box.top);
     } else {
       // A two-finger scroll pans in screen pixels without changing scale.
-      zoom.view = {...zoom.view, x: zoom.view.x - event.deltaX * unit * speed.pan, y: zoom.view.y - event.deltaY * unit * speed.pan};
+      const next = clamp({...zoom.view, x: zoom.view.x - event.deltaX * unit * speed.pan, y: zoom.view.y - event.deltaY * unit * speed.pan});
+      // At the map's edge the wheel goes back to the page, so the page can still scroll.
+      if (Math.abs(next.x - zoom.view.x) < .5 && Math.abs(next.y - zoom.view.y) < .5) return;
+      zoom.view = next;
       scheduleApply();
     }
+    event.preventDefault();
   }, {passive: false});
   let drag = null;
   svg.addEventListener('pointerdown', event => {
@@ -947,7 +963,7 @@ function zoomControls(parent) {
 
 // Project map, function level: every function is a node, drawn inside the box of the file it belongs to.
 // Boxes keep the column layout (distance from entry points); zooming out hides names and shows file-level lines.
-const BW = 230, BCOL = 290, BHEAD = 40, BROW = 22, BPAD = 8, BGAP = 18, BTOP = 52, FAR = .6;
+const BW = 230, BCOL = 290, BHEAD = 46, BROW = 22, BPAD = 8, BGAP = 18, BTOP = 52, FAR = .6;
 let mapItems = new Map(), mapLines = [];
 function mapFocus(id) {
   const focused = id || (routeHighlight ? highlightedId : undefined);
@@ -1099,8 +1115,8 @@ function renderMap() {
     const header = svgEl('g', {class: `map-box-head heat-${heatOf(f.changes)}`}, group);
     svgEl('title', {}, header, `${f.path}\n변경 ${f.changes}회 · 함수 ${f.funcs}개`);
     svgEl('rect', {width: BW, height: BHEAD - 6, rx: 7}, header);
-    svgEl('text', {x: 10, y: 16, class: 'map-name'}, header, f.name.length > 24 ? f.name.slice(0, 23) + '…' : f.name);
-    svgEl('text', {x: 10, y: 29, class: 'map-meta'}, header, onlySelection ? `변경 ${f.changes}회 · 선택 범위 ${fnsOf(f.path).length}개` : `변경 ${f.changes}회 · 함수 ${f.funcs}`);
+    svgEl('text', {x: 10, y: 17, class: 'map-name'}, header, f.name.length > 24 ? f.name.slice(0, 23) + '…' : f.name);
+    svgEl('text', {x: 10, y: 34, class: 'map-meta'}, header, onlySelection ? `변경 ${f.changes}회 · 선택 범위 ${fnsOf(f.path).length}개` : `변경 ${f.changes}회 · 함수 ${f.funcs}`);
     if (f.entry.length) svgEl('text', {x: BW - 9, y: 17, class: 'map-entry', 'text-anchor': 'end'}, header, '★');
     opener(header, 'file:' + f.path, `${f.path}, 변경 ${f.changes}회, 함수 ${f.funcs}개`, () => { if (index.has(f.id)) { showMap(false); choose(f.id); } });
     // Rows = the functions; a click opens that function's call flow.
@@ -1110,7 +1126,14 @@ function renderMap() {
       svgEl('title', {}, row, `${n.name}\n${n.file}:${n.lineno || 1}`);
       svgEl('rect', {x: 4, y: 1, width: BW - 8, height: BROW - 2, rx: 4}, row);
       const label = n.name.split('.').slice(n.type === 'method' ? -2 : -1).join('.');
-      svgEl('text', {x: 12, y: BROW / 2 + 4, class: 'map-fn-name'}, row, label.length > 26 ? label.slice(0, 25) + '…' : label);
+      // Kind badge (F function · M method · C class · λ lambda), the same letters and colours as the explorer.
+      const kind = ['method', 'class', 'lambda'].includes(n.type) ? n.type : 'function';
+      const badge = svgEl('g', {class: 'map-kind', 'data-kind': kind}, row);
+      svgEl('rect', {x: 9, y: BROW / 2 - 7, width: 14, height: 14, rx: 3}, badge);
+      svgEl('text', {x: 16, y: BROW / 2 + 3.5, 'text-anchor': 'middle'}, badge, {method: 'M', class: 'C', lambda: 'λ'}[kind] || 'F');
+      // The name fits the row: leave room for the badge and, when present, the change count.
+      const room = Math.max(8, Math.floor((BW - 40 - (count ? 54 : 6)) / 8.4));
+      svgEl('text', {x: 29, y: BROW / 2 + 4, class: 'map-fn-name'}, row, label.length > room ? label.slice(0, room - 1) + '…' : label);
       if (count) svgEl('text', {x: BW - 10, y: BROW / 2 + 4, class: 'map-fn-badge', 'text-anchor': 'end'}, row, `변경 ${count}`);
       opener(row, n.id, `${n.name}, ${f.path}`, () => { highlightedId = n.id; choose(n.id); });
     });
@@ -1214,8 +1237,15 @@ function renderFileGraph(file, box) {
       tabindex: 0, role: 'button', 'aria-label': `${n.name}, ${n.file}:${n.lineno || 1}`}, view);
     svgEl('title', {}, g, `${n.name}\n${n.file}:${n.lineno || 1}`);
     svgEl('rect', {width: GW, height: GH, rx: 6}, g);
-    const label = n.name.split('.').slice(-2).join('.');
-    svgEl('text', {x: 10, y: 19, class: 'graph-name'}, g, label.length > 27 ? '…' + label.slice(-26) : label);
+    // Functions show their own name; methods show Class.method (the module prefix only repeated the file).
+    const label = n.name.split('.').slice(n.type === 'method' ? -2 : -1).join('.');
+    // Kind badge, the same letters and colours as the explorer and the project map.
+    const kind = ['method', 'class', 'lambda'].includes(n.type) ? n.type : 'function';
+    const badge = svgEl('g', {class: 'map-kind', 'data-kind': kind}, g);
+    svgEl('rect', {x: 9, y: 7, width: 15, height: 15, rx: 3}, badge);
+    svgEl('text', {x: 16.5, y: 18, 'text-anchor': 'middle'}, badge, {method: 'M', class: 'C', lambda: 'λ'}[kind] || 'F');
+    const room = Math.floor((GW - 40) / 7.3);
+    svgEl('text', {x: 31, y: 19, class: 'graph-name'}, g, label.length > room ? '…' + label.slice(-(room - 1)) : label);
     svgEl('text', {x: 10, y: 36, class: 'graph-file'}, g, own ? `${GKIND[n.type]} · ${n.lineno || 1}번째 줄` : `${n.file.split('/').pop()}:${n.lineno || 1}`);
     if (count) svgEl('text', {x: GW - 8, y: 36, class: 'graph-badge', 'text-anchor': 'end'}, g, `변경 ${count}회`);
     g.addEventListener('pointerenter', () => focus(id));
@@ -1279,7 +1309,7 @@ const savedLayout = api.getState?.() || {};
 onlySelection = savedLayout.onlySelection === true;
 introExpanded = savedLayout.introExpanded !== false;
 if (Object.hasOwn(GESTURE_SPEEDS, savedLayout.gestureSpeed)) gestureSpeed = savedLayout.gestureSpeed;
-let browserWidth = Number.isFinite(savedLayout.browserWidth) ? savedLayout.browserWidth : 224;
+let browserWidth = Number.isFinite(savedLayout.browserWidth) ? savedLayout.browserWidth : 280;
 let historyWidth = Number.isFinite(savedLayout.historyWidth) ? savedLayout.historyWidth : 280;
 let explorerCollapsed=savedLayout.explorerCollapsed===true;
 let historyCollapsed = savedLayout.historyCollapsed === true;
@@ -1309,7 +1339,7 @@ function applyLayout() {
   requestAnimationFrame(wires);
 }
 function resizePanel(side, value) {
-  if (side === 'browser') browserWidth = Math.max(150, Math.min(360, value));
+  if (side === 'browser') browserWidth = Math.max(150, Math.min(420, value));
   else historyWidth = Math.max(240, Math.min(480, value));
   applyLayout(); saveLayout();
 }
@@ -1366,7 +1396,7 @@ function setShellMode(mode) {
   else if (shellMode==='a' && data) {
     // Code Map loads data without constructing the legacy A view. Entering via
     // the tab must initialize its tree, explanation and visibility together.
-    if(!aInitialized&&index.has(selected)){mapMode=false;aInitialized=true;}
+    if(!aInitialized){mapMode=true;introExpanded=true;aInitialized=true;}
     window.KnitAExplanation?.select(selected);
     if (mapMode) { tree(); showMap(true); }
     else { showMap(false); render(); }

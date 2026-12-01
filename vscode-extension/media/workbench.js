@@ -14,7 +14,19 @@
     dynamic:'M4 12h4l3-8 3 16 3-8h3', git:'M7 7v10 M7 7a2 2 0 1 0 0 .1 M7 17a2 2 0 1 0 0 .1 M17 5a2 2 0 1 0 0 .1 M17 7v2a5 5 0 0 1-5 5H7',
     ai:'M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z'
   };
+  // Code symbols get a coloured letter badge (F function · M method · C class · λ lambda); other icons stay line drawings.
+  const KINDS={function:['F','함수'],method:['M','메서드 (클래스 안의 함수)'],class:['C','클래스'],lambda:['λ','람다 (이름 없는 함수)'],external:['↗','외부·내장 코드'],unknown:['?','확정 못 한 호출']};
+  // Filled, coloured folder and file shapes for trees, so folders, files and code read differently at a glance.
+  const FILLED={
+    'folder-fill':[['M2 6.5A1.5 1.5 0 0 1 3.5 5H9l2 2h9.5A1.5 1.5 0 0 1 22 8.5V18a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18z','#f2c14e'],['M2 9h20v1.2H2z','#d9a730']],
+    'file-fill':[['M6 2.5h8.5L19 7v13a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1-1.5z','#dbe5f3'],['M14.5 2.5V7H19z','#9fb2cc'],['M8 12h8v1.3H8zM8 15h8v1.3H8zM8 18h5v1.3H8z','#7a90ad']]
+  };
   function icon(name){
+    if(FILLED[name]){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:16,height:16,'aria-hidden':'true',class:'ui-icon ui-icon-filled'}))svg.setAttribute(k,v);
+      for(const [d,fill] of FILLED[name]){const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('fill',fill);svg.append(p);}
+      return svg;}
+    if(KINDS[name]){const badge=document.createElement('span');badge.className='kc-kind';badge.dataset.kind=name;badge.textContent=KINDS[name][0];badge.title=KINDS[name][1];badge.setAttribute('aria-hidden','true');return badge;}
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:16,height:16,fill:'none',stroke:'currentColor','stroke-width':1.5,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',class:'ui-icon'}))svg.setAttribute(k,v);
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',paths[name]||paths.file);svg.append(p);return svg;
@@ -28,7 +40,21 @@
     const number=document.createElement('strong');number.textContent=value==null?'—':Number(value).toLocaleString();
     item.append(name,number);parent.append(item);return item;
   }
+  // Full-screen waiting card until the first analysis result arrives; afterwards status stays in the bar.
+  let loaded=false;
+  function loadingCard(message){
+    const card=document.getElementById('kc-loading');if(!card)return;
+    if(loaded||message.state==='complete'){card.hidden=true;return;}
+    const error=message.state==='error';card.hidden=false;card.dataset.state=error?'error':'loading';
+    const python=/python|pythonPath/i.test(message.text||'')&&error;
+    document.getElementById('kc-loading-title').textContent=error?(python?'Python 3.10 이상을 찾지 못했어요':'분석을 완료하지 못했어요'):'프로젝트를 읽고 있어요';
+    document.getElementById('kc-loading-text').textContent=error?(python?'분석하려면 Python이 필요해요.\n설정의 knitcodeStatic.pythonPath에 Python 위치를 알려 주세요.':'아래 오류 내용을 확인한 뒤 다시 시도해 주세요.'):'코드는 실행하지 않고 저장된 소스만 읽어요.';
+    document.getElementById('kc-loading-detail').textContent=message.text||'';
+    card.querySelector('.kc-loading-actions').hidden=!error;
+  }
+  document.getElementById('kc-loading-retry')?.addEventListener('click',()=>{loadingCard({state:'loading',text:'다시 분석하는 중…'});document.getElementById('refresh')?.click();});
   function project(data){
+    loaded=true;const card=document.getElementById('kc-loading');if(card)card.hidden=true;
     const title=document.getElementById('header-project');if(title){title.textContent=data.project?.name||'Python project';title.title=title.textContent;}
     const strip=document.getElementById('project-metrics');if(!strip)return;strip.replaceChildren();
     const counts=data.status_summary?.statuses||{};
@@ -39,6 +65,7 @@
   }
   function analysisStatus(message){
     const state=document.getElementById('analysis-state');if(!state)return;
+    loadingCard(message);
     state.textContent=message.text||'';state.dataset.state=message.state||'loading';state.title=message.text||'';
     state.setAttribute('role',message.state==='error'?'alert':'status');
     if(message.state==='error'){const details=document.getElementById('analysis-details');if(details)details.open=true;}

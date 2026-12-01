@@ -18,12 +18,16 @@ from project_intro import project_intro
 from architecture_evidence import analyze_architecture, architecture_call_context
 from architecture_hierarchy import build_architecture_hierarchy
 
-def export_project(root, days=90, limit=300, *, analysis_profile=None, call_policy=None):
+def export_project(root, days=90, limit=300, *, analysis_profile=None, call_policy=None, progress=None):
     root = Path(root).resolve(strict=True)
     if not root.is_dir():
         raise ValueError('Analysis root must be a directory')
+    report = progress or (lambda step, text: None)
+    report(0, "소스 파일 읽기·AST 분석")
     facts = scan_repository(root)
+    report(1, f"심볼 구성 · {len(facts['files'])}개 파일")
     symbols = build_symbol_result(facts)
+    report(2, "호출 관계 계산")
     graph = annotate_call_statuses(reclassify_graph(
         build_graph(symbols, profile=analysis_profile, call_policy=call_policy), symbols), symbols)
 
@@ -43,6 +47,7 @@ def export_project(root, days=90, limit=300, *, analysis_profile=None, call_poli
              for e in [*graph['edges'], *graph.get('implicit_edges', []), *graph.get('supplemental_edges', [])]]
     edges += [dict(source='file:' + n['file'], target=n['id'], type='contains')
               for n in nodes if n['type'] != 'file']
+    report(3, "Git 이력 분석")
     history = read_history(root, set(files), days, limit)
     edges += [dict(source='file:' + p['source'], target='file:' + p['target'],
                    type='cochange', count=len(p['commits']), commits=p['commits'])
@@ -55,13 +60,15 @@ def export_project(root, days=90, limit=300, *, analysis_profile=None, call_poli
         node['callers'] = len(callers.get(node['id'], set()))
         node['changes'] = history['changes'].get(node['file'], 0)
 
+    report(4, "프로젝트 구조 구성")
     architecture_roles = architecture_call_context(
     analyze_architecture(root, files), nodes, edges
     )
     architecture_hierarchy = build_architecture_hierarchy(
     root, files, nodes, edges
 )
-    return dict(source_hashes=annotate(nodes, facts, relative),
+    report(5, "분석 근거·결과 정리")
+    result = dict(source_hashes=annotate(nodes, facts, relative),
                 nodes=nodes, edges=edges, history=history,
                 architecture_roles=architecture_roles,
                 architecture_hierarchy=architecture_hierarchy,
@@ -80,6 +87,8 @@ def export_project(root, days=90, limit=300, *, analysis_profile=None, call_poli
                 hierarchy=graph.get('hierarchy', {}), import_cycles=graph.get('import_cycles', []),
                 dynamic_calls=graph.get('dynamic_calls', []),
                 )
+    report(6, "분석 완료 · 결과 전달")
+    return result
 
 
 if __name__ == '__main__':
@@ -87,6 +96,10 @@ if __name__ == '__main__':
     parser.add_argument('root')
     parser.add_argument('--days', type=int, default=90)
     parser.add_argument('--limit', type=int, default=300)
+    parser.add_argument('--progress', action='store_true', help='Emit stage progress on stderr; stdout remains JSON')
     args = parser.parse_args()
+    def report(step, text):
+        if args.progress:
+            print('KNITCODE_PROGRESS ' + json.dumps(dict(step=step, total=6, text=text)), file=sys.stderr, flush=True)
     print(json.dumps(export_project(args.root, max(1, min(args.days, 3650)),
-                                    max(1, min(args.limit, 2000))), ensure_ascii=True))
+                                    max(1, min(args.limit, 2000)), progress=report), ensure_ascii=True))

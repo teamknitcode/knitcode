@@ -6,6 +6,10 @@ const os = require("os");
 const { execFile } = require("child_process");
 
 function activate(context) {
+  const claudeSetup = require('./natural_language/claude-setup').createClaudeSetup(vscode, context);
+  const codexSetup = require('./natural_language/codex-setup').createCodexSetup(vscode, context);
+  context.subscriptions.push(claudeSetup,codexSetup);
+  if(vscode.workspace.isTrusted)for(const setup of [codexSetup,claudeSetup])void setup.ensure().catch(error=>vscode.window.showErrorMessage(error.message));
   const localProvider = require("./natural_language/local-provider");
   const localChat = require("./natural_language/ollama-setup").createManagedOllamaAdapter(vscode, context);
   context.subscriptions.push(localChat, { dispose: localProvider.closeWorker });
@@ -90,6 +94,17 @@ function activate(context) {
   <span>코드맵</span>
 </button>
 
+<button id="mode-b" aria-pressed="false">
+  <svg viewBox="0 0 24 24" fill="none"
+       stroke="currentColor" stroke-width="1.8"
+       stroke-linecap="round" stroke-linejoin="round"
+       aria-hidden="true">
+    <rect x="3" y="3" width="18" height="18" rx="2"/>
+    <path d="M3 9h18M9 9v12"/>
+  </svg>
+  <span>전체 구조</span>
+</button>
+
 <button id="mode-a" aria-pressed="false">
   <svg viewBox="0 0 24 24" fill="none"
        stroke="currentColor" stroke-width="1.8"
@@ -105,20 +120,11 @@ function activate(context) {
   <span>정밀 분석</span>
 </button>
 
-<button id="mode-b" aria-pressed="false">
-  <svg viewBox="0 0 24 24" fill="none"
-       stroke="currentColor" stroke-width="1.8"
-       stroke-linecap="round" stroke-linejoin="round"
-       aria-hidden="true">
-    <rect x="3" y="3" width="18" height="18" rx="2"/>
-    <path d="M3 9h18M9 9v12"/>
-  </svg>
-  <span>전체 구조</span>
-</button>
+
 
       <button id="toggle-history" aria-controls="git-sidebar" aria-expanded="true">Git 패널 접기</button><button id="refresh">재분석</button></div></header>
-      <div class="analysis-bar"><section id="project-metrics" aria-label="프로젝트 분석 통계"><span class="metrics-loading">분석 결과를 준비하고 있습니다…</span></section><span id="analysis-state" role="status" aria-live="polite">화면 준비 중…</span><details id="analysis-details"><summary title="분석 범위·파싱 제외·계산 한도 확인">분석 상세</summary><p id="status" role="status">분석 준비 중…</p></details></div>
-      <section id="kc-loading" class="kc-loading" aria-live="polite"><div class="kc-loading-card"><svg class="kc-loading-logo" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><defs><linearGradient id="kc-logo-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F8CFF"/><stop offset="1" stop-color="#7B61FF"/></linearGradient></defs><rect width="128" height="128" rx="30" fill="url(#kc-logo-g2)"/><g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"><path d="M40 30V98"/><path d="M40 76L86 38"/><path d="M60 62L88 96"/></g><g fill="#fff"><circle cx="40" cy="30" r="11"/><circle cx="88" cy="38" r="10"/><circle cx="88" cy="96" r="10"/></g><circle cx="60" cy="60" r="10" fill="#6474FF" stroke="#fff" stroke-width="6"/></svg><h2 id="kc-loading-title">프로젝트를 읽고 있어요</h2><p id="kc-loading-text">코드는 실행하지 않고 저장된 소스만 읽어요.</p><div class="kc-loading-progress" aria-hidden="true"></div><small id="kc-loading-detail"></small><div class="kc-loading-actions" hidden><button id="kc-loading-retry" type="button">다시 시도</button></div></div></section><section id="code-map" hidden aria-label="함수 코드 지도"></section><main id="layout"><aside class="browser" id="code-browser"><div class="explorer-heading">
+      <div class="analysis-bar"><section id="project-metrics" aria-label="프로젝트 분석 통계"><span class="metrics-loading">분석 결과를 준비하고 있습니다…</span></section><div id="analysis-progress" class="kc-analysis-progress" role="progressbar" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" aria-label="분석 단계 진행" hidden></div><span id="analysis-state" role="status" aria-live="polite">화면 준비 중…</span><details id="analysis-details"><summary title="분석 범위·파싱 제외·계산 한도 확인">분석 상세</summary><p id="status" role="status">분석 준비 중…</p></details></div>
+      <section id="kc-loading" class="kc-loading" aria-live="polite"><div class="kc-loading-card"><svg class="kc-loading-logo" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><defs><linearGradient id="kc-logo-g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F8CFF"/><stop offset="1" stop-color="#7B61FF"/></linearGradient></defs><rect width="128" height="128" rx="30" fill="url(#kc-logo-g2)"/><g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"><path d="M40 30V98"/><path d="M40 76L86 38"/><path d="M60 62L88 96"/></g><g fill="#fff"><circle cx="40" cy="30" r="11"/><circle cx="88" cy="38" r="10"/><circle cx="88" cy="96" r="10"/></g><circle cx="60" cy="60" r="10" fill="#6474FF" stroke="#fff" stroke-width="6"/></svg><h2 id="kc-loading-title">프로젝트를 읽고 있어요</h2><p id="kc-loading-text"></p><div class="kc-analysis-progress" role="progressbar" aria-valuemin="0" aria-valuemax="6" aria-valuenow="0" aria-label="분석 단계 진행"></div><small id="kc-loading-detail"></small><div class="kc-loading-actions" hidden><button id="kc-loading-retry" type="button">다시 시도</button></div></div></section><section id="code-map" hidden aria-label="함수 코드 지도"></section><main id="layout"><aside class="browser" id="code-browser"><div class="explorer-heading">
     <span class="panel-label">코드 탐색기</span>
     <button id="collapse-explorer"
             type="button"
@@ -250,8 +256,9 @@ function activate(context) {
       const analysisOutput =
         vscode.window.createOutputChannel("KnitCode Analysis");
       panel.onDidDispose(() => analysisOutput.dispose());
-      function publishStatus(state, text) {
-        latestStatus = { type: "status", state, text };
+      let analysisStartedAt;
+      function publishStatus(state, text, progress) {
+        latestStatus = { type: "status", state, text, progress, startedAt: state === "loading" ? analysisStartedAt : undefined };
         panel.webview.postMessage(latestStatus);
         analysisOutput.appendLine(`[${state}] ${text}`);
       }
@@ -272,6 +279,8 @@ function activate(context) {
           isBusy: () => busy,
           safeFile,
           chatAdapter: localChat,
+          claudeSetup,
+          codexSetup,
         },
       );
       function sendSnapshot() {
@@ -284,7 +293,8 @@ function activate(context) {
         if (busy || disposed) return;
         busy = true;
         resetLocal();
-        publishStatus("loading", "Python 코드와 Git 이력 분석 중…");
+        analysisStartedAt = Date.now();
+        publishStatus("loading", "분석 준비 중…", {step:0,total:6});
         const config = vscode.workspace.getConfiguration(
           "knitcodeStatic",
           folder.uri,
@@ -307,6 +317,7 @@ function activate(context) {
             "-B",
             path.join(engine, "vscode_export.py"),
             root,
+            "--progress",
             "--days",
             String(config.get("historyDays")),
             "--limit",
@@ -352,6 +363,19 @@ function activate(context) {
             }
           },
         );
+        let progressBuffer = '';
+        child?.stderr?.on('data', chunk => {
+          progressBuffer += chunk.toString();
+          const lines = progressBuffer.split('\n'); progressBuffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('KNITCODE_PROGRESS ')) continue;
+            try {
+              const p = JSON.parse(line.slice(18));
+              if (disposed || !busy || !Number.isInteger(p.step) || p.total !== 6 || p.step < 0 || p.step > 6 || typeof p.text !== 'string') continue;
+              publishStatus('loading', `${p.text} · ${p.step}/${p.total}단계 완료`, p);
+            } catch { /* Non-progress stderr is retained by execFile for error reporting. */ }
+          }
+        });
       }
 
       // KnitCode Git Validation UI PATCH v1: extra analysis never blocks static flow.

@@ -112,7 +112,7 @@
       connection.textContent=connected?`${data.accountLabel||data.model} · 연결됨`:(data.text||'연결이 필요합니다.');
       connection.dataset.connected=String(connected);login.hidden=provider==='local'||connected;
       switchAccount.hidden=provider==='local'||!connected;
-      updateModels(data.models,data.defaultId);setBusy(busy);notice(data.optionsNotice||'');return;
+      updateModels(data.models,data.defaultId);setBusy(busy);notice(data.ok?(data.optionsNotice||''):(data.text||'연결을 확인해주세요.'));return;
     }
     if(data.type==='chatReset'){
       messages.replaceChildren();node('p','프로젝트나 선택한 영역에 대해 질문해보세요. 답변에 사용한 파일과 함수 근거를 함께 표시합니다.',messages,'chat-empty');pendingCard=null;setBusy(false);notice('');return;

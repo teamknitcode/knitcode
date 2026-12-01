@@ -4,7 +4,7 @@
 
 ## 설치해서 사용하기
 
-1. 저장소 루트에서 `python scripts/package_extension.py`를 실행해 `dist/knitcode-static-0.5.3.vsix`를 만듭니다.
+1. 저장소 루트에서 `python scripts/package_extension.py`를 실행해 `dist/knitcode-static-0.5.9.vsix`를 만듭니다.
 2. VS Code의 확장 화면에서 `… → Install from VSIX...`로 설치한 뒤 `Developer: Reload Window`를 실행합니다.
 3. Python 프로젝트 폴더를 열고 명령 팔레트에서 `knitcode: Open Call Flow`를 실행합니다.
 
@@ -80,8 +80,16 @@ npm run test:ui:browser
 
 이미 설치한 Chrome을 쓰려면 `KNITCODE_CHROME`을 실행 파일 경로로 지정합니다. 기본 브라우저 검증은 실제 분석 결과로 지도·A/B 이동, 카메라, 테마, 레이아웃, 오류 표시를 확인합니다. 실제 VS Code 사용감과 모델 응답은 Extension Host에서도 확인하세요.
 
-패키지는 `dist/knitcode-static-0.5.3.vsix`에 생성됩니다. Python 분석기와 빌드된 Webview가 함께 포함되므로 사용자에게 `node_modules`를 전달할 필요가 없습니다. 모델·가상환경·개인 `out/` 결과는 공유하지 않습니다.
+패키지는 `dist/knitcode-static-0.5.9.vsix`에 생성됩니다. Python 분석기와 빌드된 Webview가 함께 포함되므로 사용자에게 `node_modules`를 전달할 필요가 없습니다. 모델·가상환경·개인 `out/` 결과는 공유하지 않습니다.
 
 ## 화면 참고
 
 [팀 공유용 문서와 실제 화면 캡처](docs/notion-ui-share-20261129/KnitCode_UI_TEAM_SHARE_KO.md)를 참고하세요. [로컬 작업 기록](LOCAL_CODE_MAP_KO.md)의 `out/` 경로는 당시 개인 환경의 기록이며 새 체크아웃에 포함되지 않습니다. 현재 실행·개발 절차는 이 문서를 기준으로 합니다.
+
+## Codex·Claude Code 자동 설치
+
+신뢰한 프로젝트에서 KnitCode를 실행하면 Codex와 Claude Code 실행 파일을 확인하고, 없는 도구는 선택 창 없이 공식 네이티브 설치 프로그램으로 설치합니다. Node.js/npm 설치는 필요하지 않습니다. 이미 사용할 수 있는 CLI나 Codex 공식 확장의 실행 파일이 있으면 재설치하지 않습니다.
+
+설치 상태·오류는 알림과 전용 설치 터미널에 표시됩니다. 완료 후 실행 파일을 다시 확인합니다. 실패하면 연결 확인 또는 로그인 버튼으로 재시도할 수 있습니다. 계정 로그인은 B 모드에서 별도로 진행합니다. 설치 중에도 기존 정적 코드 탐색은 계속 사용할 수 있습니다.
+
+공식 설치 안내: [Codex](https://github.com/openai/codex#installing-and-running-codex-cli) · [Claude Code](https://code.claude.com/docs/en/setup).

@@ -2296,3 +2296,9 @@ body:not(.code-map-mode) #dynamic-analysis { padding: 12px 0; }
 #flow .flow-legend {
   flex-shrink: 0;
 }
+/* Rotating activity ring; actual completed stages remain in the status text. */
+.kc-analysis-progress { width:40px; height:40px; box-sizing:border-box; margin:12px auto; border:3px solid var(--ui-border); border-top-color:var(--ui-accent); border-radius:50%; animation:kc-analysis-spin 1s linear infinite; }
+#analysis-progress { width:18px; height:18px; margin:0; border-width:2px; flex-shrink:0; }
+.kc-analysis-progress[hidden] { display:none; }
+@keyframes kc-analysis-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .kc-analysis-progress { animation:none; } }

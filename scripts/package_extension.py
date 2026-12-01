@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def package(output=None):
     source = ROOT / 'vscode-extension'
-    manifest = json.loads((source / 'package.json').read_text())
+    manifest = json.loads((source / 'package.json').read_text(encoding='utf-8'))
     version = manifest['version']
     if output is None:
         output = ROOT / 'dist' / f"{manifest['name']}-{version}.vsix"
@@ -26,6 +26,7 @@ def package(output=None):
         archive.writestr('[Content_Types].xml', content_types)
         for relative in ['package.json', 'extension.js', 'README.md', 'DEVELOPMENT_KO.md', 'USER_GUIDE_KO.md', 'VISUALIZATION_KO.md', 'media/map.js', 'media/map.css','media/bmode.js', 'media/bmode.css', 'media/code-map.js', 'media/code-map.css', 'media/workbench.js', 'media/workbench.css', 'media/icon.png', 'media/icon.svg', 'THIRD_PARTY_NOTICES.md']:
             archive.write(source / relative, 'extension/' + relative)
+        archive.write(source / 'natural_language/chat-response.schema.json', 'extension/natural_language/chat-response.schema.json')
         for directory in ('natural_language', 'media/natural_language'):
             for file in sorted((source / directory).iterdir()):
                 if file.is_file() and file.suffix in {'.js', '.py', '.css'}:

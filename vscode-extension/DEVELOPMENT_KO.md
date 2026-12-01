@@ -4,7 +4,7 @@
 
 ## 설치해서 사용하기
 
-1. [0.5.0 VSIX](../releases/knitcode-0.5.0/knitcode-static-0.5.0.vsix)를 다운로드합니다.
+1. 저장소 루트에서 `python scripts/package_extension.py`를 실행해 `dist/knitcode-static-0.5.2.vsix`를 만듭니다.
 2. VS Code의 확장 화면에서 `… → Install from VSIX...`로 설치한 뒤 `Developer: Reload Window`를 실행합니다.
 3. Python 프로젝트 폴더를 열고 명령 팔레트에서 `knitcode: Open Call Flow`를 실행합니다.
 
@@ -41,6 +41,7 @@ code --extensionDevelopmentPath="$PWD/vscode-extension" /path/to/python-project
 | 항목형 요약·대화 화면 | `media/natural_language/` |
 | 모델 선택·교체 규약 | `natural_language/model-gateway.js`, `model-adapters.js` |
 | 대화 맥락·요청 제어·Ollama 통신 | `natural_language/chat-context.js`, `chat-controller.js`, `ollama-chat.js` |
+| B 모드 계정 연결 | `natural_language/codex-chat.js`, `claude-chat.js` |
 
 위 경로는 `vscode-extension/` 기준입니다. **`media/code-map.js`는 생성 파일**입니다. `src/code-map/`을 수정한 뒤 `npm run build:map`으로 다시 생성하여 소스와 번들을 함께 커밋하세요. 반복 작업에는 `npm run watch:map`을 사용합니다. 수정 후 개발 창을 다시 로드하고 Code Map을 다시 여세요. 일반 JS/CSS는 번들링 없이 확장에 포함됩니다.
 
@@ -93,7 +94,7 @@ npm run test:ui:browser
 
 이미 설치한 Chrome을 쓰려면 `KNITCODE_CHROME`을 실행 파일 경로로 지정합니다. 기본 브라우저 검증은 실제 분석 결과로 지도·A/B 이동, 카메라, 테마, 레이아웃, 오류 표시를 확인합니다. 실제 VS Code 사용감과 모델 응답은 Extension Host에서도 확인하세요.
 
-패키지는 `dist/knitcode-static-0.5.0.vsix`에 생성됩니다. Python 분석기와 빌드된 Webview가 함께 포함되므로 사용자에게 `node_modules`를 전달할 필요가 없습니다. 모델·가상환경·개인 `out/` 결과는 공유하지 않습니다.
+패키지는 `dist/knitcode-static-0.5.2.vsix`에 생성됩니다. Python 분석기와 빌드된 Webview가 함께 포함되므로 사용자에게 `node_modules`를 전달할 필요가 없습니다. 모델·가상환경·개인 `out/` 결과는 공유하지 않습니다.
 
 ## 화면 참고
 

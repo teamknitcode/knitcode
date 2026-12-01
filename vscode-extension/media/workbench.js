@@ -49,7 +49,8 @@
     const error=message.state==='error';card.hidden=false;card.dataset.state=error?'error':'loading';
     const python=/python|pythonPath/i.test(message.text||'')&&error;
     document.getElementById('kc-loading-title').textContent=error?(python?'Python 3.10 이상을 찾지 못했어요':'분석을 완료하지 못했어요'):'프로젝트를 읽고 있어요';
-    document.getElementById('kc-loading-text').textContent=error?(python?'분석하려면 Python이 필요해요.\n설정의 knitcodeStatic.pythonPath에 Python 위치를 알려 주세요.':'아래 오류 내용을 확인한 뒤 다시 시도해 주세요.'):'코드는 실행하지 않고 저장된 소스만 읽어요.';
+    document.getElementById('kc-loading-text').textContent=error?(python?'분석하려면 Python이 필요해요.\n설정의 knitcodeStatic.pythonPath에 Python 위치를 알려 주세요.':'아래 오류 내용을 확인한 뒤 다시 시도해 주세요.'):'';
+    document.getElementById('kc-loading-text').hidden=!error;
     document.getElementById('kc-loading-detail').textContent=message.text||'';
     card.querySelector('.kc-loading-actions').hidden=!error;
   }
@@ -64,13 +65,36 @@
     metric(strip,'외부·내장',counts.KNOWN_NON_INTERNAL||0,'callees','KNOWN_NON_INTERNAL 호출 지점 수');
     metric(strip,'미확정',counts.UNKNOWN||0,'unresolved','UNKNOWN 호출 지점 수. 내부 호출 누락을 의미하지 않습니다.');
   }
+  let elapsedTimer, elapsedStart, elapsedMessage;
+  function updateElapsed(){
+    if(!elapsedMessage)return;
+    const text=`${elapsedMessage.text||'분석 중…'} · ${Math.max(0,Math.floor((Date.now()-elapsedStart)/1000))}초 경과`;
+    const state=document.getElementById('analysis-state');
+    if(state){state.textContent=text;state.title=text;}
+    const detail=document.getElementById('kc-loading-detail');if(detail)detail.textContent=text;
+    const loading=document.querySelector('.metrics-loading');if(loading)loading.textContent=text;
+  }
+  global.addEventListener('pagehide',()=>clearInterval(elapsedTimer));
   function analysisStatus(message){
+    clearInterval(elapsedTimer);elapsedTimer=undefined;
+    const running=message.state==='loading';
+    if(running){
+      elapsedStart=Number.isFinite(message.startedAt)?message.startedAt:(elapsedMessage?elapsedStart:Date.now());
+      elapsedMessage=message;
+    }else elapsedMessage=undefined;
     const state=document.getElementById('analysis-state');if(!state)return;
     loadingCard(message);
+    for(const meter of document.querySelectorAll('.kc-analysis-progress')){
+      meter.hidden=message.state!=='loading';
+      if(message.progress){meter.setAttribute('aria-valuemax',message.progress.total);meter.setAttribute('aria-valuenow',message.progress.step);
+        meter.setAttribute('aria-valuetext',`${message.progress.step}/${message.progress.total}단계 완료. 단계 수 기준이며 시간 비율은 아닙니다.`);
+      }else meter.removeAttribute('aria-valuenow');
+    }
     state.textContent=message.text||'';state.dataset.state=message.state||'loading';state.title=message.text||'';
     state.setAttribute('role',message.state==='error'?'alert':'status');
     if(message.state==='error'){const details=document.getElementById('analysis-details');if(details)details.open=true;}
     const loading=document.querySelector('.metrics-loading');if(loading)loading.textContent=message.state==='error'?'분석을 완료하지 못했습니다.':message.text;
+    if(running){updateElapsed();elapsedTimer=setInterval(updateElapsed,1000);}
   }
   function observation(id,record){
     const strip=document.getElementById('symbol-metrics');if(strip?.dataset.nodeId!==id)return;

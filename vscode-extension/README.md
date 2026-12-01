@@ -1,11 +1,19 @@
-# knitcode 0.5.3
+# knitcode 0.5.9
 
 Python 프로젝트의 구조, 함수 호출 관계와 Git 변경 맥락을 탐색하는 VS Code 확장입니다. A 모드에서 코드를 요약하고 B 모드에서 프로젝트에 대해 질문할 수 있습니다.
 
 - **[설치·실행·소스 수정 안내](DEVELOPMENT_KO.md)** — 팀원용 시작점, F5 개발 실행, 빌드·테스트, 모델 설정
-- **0.5.3 설치 파일 만들기** — 저장소 루트에서 `python scripts/package_extension.py` 실행
+- **[0.5.9 설치 파일](../releases/knitcode-0.5.9/knitcode-static-0.5.9.vsix)** · 저장소 루트에서 `python scripts/package_extension.py`로 재생성
 - **[화면과 기능 소개](docs/notion-ui-share-20261129/KnitCode_UI_TEAM_SHARE_KO.md)** — 팀 공유·노션용 문서와 실제 화면 캡처
 - [기존 상세 사용 안내](USER_GUIDE_KO.md) · [기존 기능·데이터 구조](VISUALIZATION_KO.md) — 이전 화면 기준 설명도 포함
+
+## 0.5.9 변경 사항
+
+- 분석 단계에 연결된 원형 로딩 표시와 매초 갱신되는 경과 시간
+- 코드맵 → 전체 구조 → 정밀 분석 탭 순서
+- Codex·Claude Code 미설치 시 공식 설치 프로그램 자동 실행, 설치 후 계정 로그인
+- 기존 지도 배치를 유지하면서 탐색기 DOM과 조회 결과 재사용
+- [측정 결과와 재현 방법](PERFORMANCE_CHECK_KO.md)
 
 ## 시작하기
 
@@ -49,4 +57,4 @@ npm --prefix vscode-extension test
 python3 scripts/package_extension.py
 ```
 
-설치 파일은 `dist/knitcode-static-0.5.3.vsix`에 생성됩니다. [개발 안내](DEVELOPMENT_KO.md)
+설치 파일은 `dist/knitcode-static-0.5.9.vsix`에 생성됩니다. [개발 안내](DEVELOPMENT_KO.md)

@@ -184,23 +184,60 @@ function layers(id, incoming, limit, skip) {
   }
   return result;
 }
+// Rebuild immutable lookup tables only when a new analysis result arrives.
+let uiLookup;
+function lookup(){
+  if(uiLookup?.data===data)return uiLookup;
+  const byFile=new Map(),symbols=new Map(),files=[];
+  for(const n of data.nodes){
+    if(n.type==='file')files.push(n);
+    else{if(!byFile.has(n.file))byFile.set(n.file,[]);byFile.get(n.file).push(n);}
+    if(['function','method','class'].includes(n.type)){
+      if(!symbols.has(n.file))symbols.set(n.file,[]);symbols.get(n.file).push(n);
+    }
+  }
+  files.sort((a,b)=>a.file.localeCompare(b.file));
+  return uiLookup={data,byFile,symbols,files,maps:new Map()};
+}
 const explorerOpen = new Map();
+let explorerSnapshot;
+const explorerButtons=new Map(),explorerFileSummaries=new Map();
+function updateExplorerSelection(browser,changed){
+  const old=explorerButtons.get(treeSelection),active=explorerButtons.get(selected);
+  if(old && old!==active){old.classList.remove('active');old.removeAttribute('aria-current');}
+  const oldFile=explorerFileSummaries.get(index.get(treeSelection)?.file);
+  oldFile?.classList.remove('selected-file');
+  explorerFileSummaries.get(index.get(selected)?.file)?.classList.add('selected-file');
+  if(active){
+    active.classList.add('active');active.setAttribute('aria-current','true');
+    if(changed){
+      let ancestor=active.closest('details');
+      while(ancestor){ancestor.open=true;ancestor=ancestor.parentElement?.closest('details');}
+      requestAnimationFrame(()=>{
+        if(!active.isConnected)return;
+        const panel=browser.getBoundingClientRect(),item=active.getBoundingClientRect();
+        if(item.top<panel.top || item.bottom>panel.bottom)browser.scrollTop+=item.top-panel.top-panel.height/2+item.height/2;
+      });
+    }
+  }
+  treeSelection=selected;
+}
 function tree() {
   const browser = $("tree"),
     previousScroll = browser.scrollTop || 0,
     changed = treeSelection !== selected;
+  const queryKey=$("search").value.toLowerCase();
+  if(explorerSnapshot?.data===data && explorerSnapshot.query===queryKey){
+    if(changed)updateExplorerSelection(browser,true);
+    return;
+  }
+  explorerSnapshot={data,query:queryKey};explorerButtons.clear();explorerFileSummaries.clear();
   browser.replaceChildren();
   let activeButton;
-  const query = $("search").value.toLowerCase(),
+  const query = queryKey,
     selectedNode = index.get(selected),
     folders = new Map([["", browser]]);
-  const byFile = new Map();
-  for (const node of data.nodes) {
-    if (node.type !== "file") {
-      if (!byFile.has(node.file)) byFile.set(node.file, []);
-      byFile.get(node.file).push(node);
-    }
-  }
+  const {byFile,files}=lookup();
   function group(parent, key, label, level, open, kind) {
     const detail = el("details", undefined, parent);
     detail.className = "explorer-group explorer-" + kind;
@@ -225,9 +262,7 @@ function tree() {
     detail.addEventListener("toggle", () => explorerOpen.set(key, detail.open));
     return { detail, summary };
   }
-  for (const file of data.nodes
-    .filter((n) => n.type === "file")
-    .sort((a, b) => a.file.localeCompare(b.file))) {
+  for (const file of files) {
     const children = byFile.get(file.file) || [],
       matches = (n) => `${n.name} ${n.file}`.toLowerCase().includes(query);
     if (!matches(file) && !children.some(matches)) continue;
@@ -258,6 +293,7 @@ function tree() {
         selectedNode?.file === file.file,
         "file",
       );
+    explorerFileSummaries.set(file.file,g.summary);
     if (selectedNode?.file === file.file) g.summary.className = "selected-file";
     // The file's own screen opens from a small button on the file row instead of an extra tree line.
     const fileButton = el("button", "파일 보기", g.summary, (event) => {
@@ -342,6 +378,7 @@ function tree() {
         "symbol" +
         (isClass ? " class-symbol" : "") +
         (node.id === selected ? " active" : "");
+      explorerButtons.set(node.id,button);
       button.title = `${node.name} · ${node.file}:${node.lineno || 1}`;
       button.style.setProperty("--tree-level", container.level + 1);
       button.setAttribute("data-node-id", node.id);
@@ -351,7 +388,7 @@ function tree() {
       }
     }
   }
-  $("explorer-file-count").textContent = `분석 파일 ${data.nodes.filter(n => n.type === "file").length.toLocaleString()}개`;
+  $("explorer-file-count").textContent = `분석 파일 ${files.length.toLocaleString()}개`;
   if (!browser.children.length)
     el("p", "검색 결과가 없습니다.", browser).className = "empty";
   browser.scrollTop = previousScroll;
@@ -1835,6 +1872,7 @@ const CALL_TYPES = [
 ];
 const LINK_TYPES = [...CALL_TYPES, "imports", "inherits", "references"];
 function buildProjectMap(limit) {
+  const cached=lookup().maps.get(limit);if(cached)return {...cached};
   const files = new Map();
   for (const n of data.nodes)
     if (n.type === "file")
@@ -1892,7 +1930,7 @@ function buildProjectMap(limit) {
       const [a, b] = key.split("\n");
       return { a, b, count: n, hidden: !linked.has(key) };
     });
-  return {
+  const result = {
     files,
     calls: [...calls].map(([key, n]) => {
       const [a, b] = key.split("\n");
@@ -1900,6 +1938,8 @@ function buildProjectMap(limit) {
     }),
     cochange,
   };
+  lookup().maps.set(limit,result);
+  return {...result};
 }
 // Step 3: one column per distance from the entry points; colour = how often the file changed.
 // Test and other files get their own columns, shown only on request.
@@ -2662,13 +2702,11 @@ function renderMap() {
     ...fnCalls.flatMap((e) => [e.source, e.target]),
     ...(onlySelection ? scope : []),
   ]);
-  const fnsOf = (path) =>
-    data.nodes.filter(
-      (n) =>
-        n.file === path &&
-        ["function", "method", "class"].includes(n.type) &&
-        (!onlySelection || scope.has(n.id)),
-    );
+  const symbolsByFile=lookup().symbols;
+  const fnsOf = path => {
+    const nodes=symbolsByFile.get(path)||[];
+    return onlySelection?nodes.filter(n=>scope.has(n.id)):nodes;
+  };
 
   // Layout: boxes stacked per column; rows are the linked functions, most changed first, then source order.
   const pos = new Map(),

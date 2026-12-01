@@ -7,10 +7,12 @@ const path = require('node:path');
 const {accountPrompt, parseAccountAnswer} = require('./chat-prompt');
 const {resolveChatOptions} = require('./chat-options');
 
-function findCodex() {
+function findCodex(vscode) {
   const windows = process.platform === 'win32';
   const name = windows ? 'codex.exe' : 'codex';
-  for (const dir of (process.env.PATH || '').split(path.delimiter).filter(path.isAbsolute)) {
+  const extra=[path.join(os.homedir(),'.local','bin'),'/opt/homebrew/bin','/usr/local/bin'];
+  if(windows && process.env.LOCALAPPDATA)extra.push(path.join(process.env.LOCALAPPDATA,'Programs','OpenAI','Codex','bin'));
+  for (const dir of [...(process.env.PATH || '').split(path.delimiter),...extra].filter(path.isAbsolute)) {
     const candidates = [path.join(dir, name)];
     // npm on Windows exposes a .cmd shim. Launch its native binary without a shell.
     if (windows) {
@@ -28,6 +30,14 @@ function findCodex() {
         if (fs.statSync(file).isFile()) return file;
       } catch { /* Try the next installation. */ }
     }
+  }
+  // GUI VS Code often inherits a minimal PATH. Reuse the installed official extension.
+  const extension = vscode?.extensions?.getExtension('openai.chatgpt');
+  const platform = {darwin:'macos',linux:'linux',win32:'windows'}[process.platform];
+  const architecture = {arm64:'aarch64',x64:'x86_64'}[process.arch];
+  if(extension?.extensionPath && platform && architecture){
+    const file=path.join(extension.extensionPath,'bin',platform+'-'+architecture,name);
+    try { fs.accessSync(file,fs.constants.X_OK); if(fs.statSync(file).isFile())return file; } catch {}
   }
   throw new Error('Codex CLI를 찾지 못했습니다. npm install -g @openai/codex 후 VS Code를 다시 열어주세요.');
 }
@@ -47,6 +57,9 @@ function runCodex(binary, args, {input, cwd = os.tmpdir(), profile, signal, time
       if (!error) return resolve({stdout, stderr});
       if (signal?.aborted) return reject(new Error('질문을 취소했습니다.'));
       if (error.killed) return reject(new Error('Codex 응답 시간이 초과되었습니다. 질문을 줄여 다시 시도하세요.'));
+      if (error.code==='ENOENT') return reject(new Error('Codex 실행 파일을 찾지 못했습니다. VS Code를 다시 로드하고 Codex 확장 또는 CLI 설치를 확인하세요.'));
+      const unsupported=stderr.match(/(?:unexpected argument|unknown (?:option|feature))[^\r\n]{0,160}/i);
+      if(unsupported)return reject(new Error('설치된 Codex CLI와 실행 옵션이 호환되지 않습니다: '+unsupported[0]));
       if (args.includes('status')) return reject(new Error('ChatGPT 로그인이 필요합니다. 로그인 버튼을 눌러주세요.'));
       if (/usage limit|quota|rate limit|429/i.test(stderr)) return reject(new Error('ChatGPT 계정의 사용 한도에 도달했습니다. 잠시 후 다시 시도하세요.'));
       reject(new Error('Codex 요청에 실패했습니다. 연결 상태와 Codex CLI 업데이트를 확인하세요.'));
@@ -57,7 +70,7 @@ function runCodex(binary, args, {input, cwd = os.tmpdir(), profile, signal, time
   });
 }
 
-function createCodexChatAdapter(vscode, {locate = findCodex, run = runCodex, context, onAccountChange = () => {}} = {}) {
+function createCodexChatAdapter(vscode, {locate = () => findCodex(vscode), run = runCodex, context, onAccountChange = () => {}, ensureInstalled} = {}) {
   let loginTerminal, loginTask;
   const profileKey = 'bChat.codexProfile';
   const state = context?.workspaceState;
@@ -65,6 +78,7 @@ function createCodexChatAdapter(vscode, {locate = findCodex, run = runCodex, con
   const profilePath = slot => storage && ['a', 'b'].includes(slot) ? path.join(storage, 'codex-' + slot) : undefined;
   const currentProfile = () => profilePath(state?.get(profileKey));
   async function verifySession(profile, signal) {
+    if(ensureInstalled && !await ensureInstalled())throw new Error('Codex 설치를 완료한 뒤 다시 연결하세요.');
     const {stdout, stderr} = await run(locate(), ['login', 'status'], {profile, signal});
     if (!/logged in (?:with|using) chatgpt/i.test(stdout + '\n' + stderr))
       throw new Error('ChatGPT 계정 로그인이 필요합니다. 로그인 버튼을 눌러주세요.');
@@ -85,6 +99,7 @@ function createCodexChatAdapter(vscode, {locate = findCodex, run = runCodex, con
     catch { return {...result, models: [], optionsNotice: '모델 목록을 불러오지 못했습니다. CLI 기본 설정으로 질문하거나 연결을 다시 확인하세요.'}; }
   }
   async function signIn() {
+    if(ensureInstalled && !await ensureInstalled())return false;
     // Alternate between two extension-owned homes. A cancelled login cannot replace the active session.
     const slot = state?.get(profileKey) === 'a' ? 'b' : 'a';
     const profile = profilePath(slot);

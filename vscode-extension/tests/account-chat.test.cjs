@@ -185,3 +185,24 @@ test('Claude detects an account switched outside the extension before sending pr
   await assert.rejects(adapter.chat(request), /계정이 변경/);
   assert.equal(resets, 1);
 });
+
+
+test('Codex is discoverable through the official extension when GUI PATH has no CLI',()=>{
+ const {findCodex}=require('../natural_language/codex-chat');
+ const old=process.env.PATH,dir=fs.mkdtempSync(path.join(os.tmpdir(),'knitcode-codex-discovery-'));
+ try{
+  process.env.PATH='';
+  const platform={darwin:'macos',linux:'linux',win32:'windows'}[process.platform];
+  const arch={arm64:'aarch64',x64:'x86_64'}[process.arch];
+  const file=path.join(dir,'bin',platform+'-'+arch,process.platform==='win32'?'codex.exe':'codex');
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'');fs.chmodSync(file,0o755);
+  // Isolate discovery from any real CLI installed in ~/.local/bin or Homebrew.
+  const isolated={exports:{}};
+  require('node:vm').runInNewContext(fs.readFileSync(require.resolve('../natural_language/codex-chat'),'utf8'),{
+    module:isolated,process,require:name=>name==='node:fs'?{...fs,accessSync:p=>{if(p!==file)throw new Error('not installed');fs.accessSync(p);}}:
+      name.startsWith('./')?require('../natural_language/'+name.slice(2)):require(name)
+  });
+  assert.equal(isolated.exports.findCodex({extensions:{getExtension:id=>id==='openai.chatgpt'?{extensionPath:dir}:undefined}}),file);
+  assert.throws(()=>isolated.exports.findCodex({}),/CLI를 찾지/);
+ }finally{if(old===undefined)delete process.env.PATH;else process.env.PATH=old;fs.rmSync(dir,{recursive:true,force:true});}
+});

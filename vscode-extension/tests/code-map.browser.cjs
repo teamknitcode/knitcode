@@ -42,6 +42,19 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
   await until(()=>window.KnitCodeMap?.inspect().nodes>0&&!window.KnitCodeMap.inspect().layoutRunning,{},{timeout:20000});
   await page.waitForTimeout(180);
   const inspect=()=>page.evaluate(()=>window.KnitCodeMap.inspect());const before=await inspect();
+  if(process.env.KNITCODE_UI_PROFILE==='1'){
+   await page.locator('#mode-a').click();
+   const profile=await page.evaluate(()=>{
+    const sample=fn=>{const times=[];for(let i=0;i<7;i++){const start=performance.now();fn();times.push(performance.now()-start);}return times;};
+    const project=sample(()=>renderMap());const explorer=sample(()=>tree());
+    const funcs=data.nodes.filter(n=>['function','method'].includes(n.type));let target=0;
+    const selections=sample(()=>{selected=funcs[target++%funcs.length].id;tree();});
+    return {projectMs:project,explorerMs:explorer,selectionMs:selections,domNodes:document.querySelectorAll('*').length,
+      svgNodes:document.querySelectorAll('#project-map *').length,files:data.summary.files,nodes:data.nodes.length,edges:data.edges.length};
+   });
+   await fs.writeFile(path.join(output,'profile.json'),JSON.stringify(profile,null,2)+'\n');console.log(JSON.stringify(profile,null,2));return;
+  }
+
   assert.equal(before.nodes,data.nodes.filter(n=>['function','method','lambda'].includes(n.type)).length);
   const intro=typeof data.project?.description==='string'?data.project.description.replace(/\s+/g,' ').trim():'';
   const introduction=page.locator('.cm-project-intro');
@@ -166,6 +179,11 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
   assert.equal(Number(await page.locator('#browser-resize').getAttribute('aria-valuenow')),oldWidth+20);
   await page.locator('#collapse-explorer').click();assert.equal(await page.locator('#code-browser').isVisible(),false);
   await page.locator('#reopen-explorer').click();assert(await page.locator('#code-browser').isVisible());
+  await page.evaluate(()=>{window.explorerNodeBefore=document.querySelector('#tree .symbol');});
+  await page.evaluate(id=>window.KnitMapBridge.openA(id),second.id);
+  assert(await page.evaluate(()=>window.explorerNodeBefore.isConnected),'selection should reuse explorer DOM');
+  assert.equal(await page.locator('#tree .symbol[aria-current="true"]').getAttribute('data-node-id'),second.id);
+  await page.evaluate(id=>window.KnitMapBridge.openA(id),first.id);
   await page.locator('#search').fill(first.name);assert(await page.locator('#tree .symbol[aria-current="true"]').count()>0);
   await page.locator('#search').fill('no-matching-symbol-93842');assert((await page.locator('#tree').textContent()).includes('검색 결과가 없습니다.'));
   await page.locator('#search').fill('');
@@ -174,7 +192,7 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
   await page.screenshot({path:path.join(output,'a-calls-git-dark.png')});
   await page.locator('#insights-tab').click();assert(await page.locator('#git-insights').isVisible());
   await page.locator('#cochange-tab').click();
-  await page.getByRole('button',{name:'코드맵',exact:true}).click();
+  await page.locator('button[title="코드맵에서 보기"]').click();
   await until(id=>{const s=window.KnitCodeMap.inspect();return s.selected===id&&!s.flightRunning;},first.id);
   assert.equal((await inspect()).selected,first.id);assert.equal(JSON.stringify((await inspect()).positions),frozen);
   await page.locator('#mode-b').click();await page.waitForTimeout(250);
@@ -217,8 +235,36 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
   await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'error',text:'검증용 분석 실패'}})));
   assert(await page.locator('#analysis-state').isVisible());assert.equal(await page.locator('#analysis-state').getAttribute('role'),'alert');
   assert(await page.locator('.cm-render-error').isVisible());assert.notEqual(await page.locator('#analysis-details').getAttribute('open'),null);
-  await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'loading',text:'검증용 재분석 중'}})));
+  await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'loading',text:'호출 관계 계산 · 2/6단계 완료',progress:{step:2,total:6},startedAt:Date.now()-5000}})));
   assert.equal(await page.locator('.cm-render-error').isVisible(),false);
+  assert(await page.locator('#analysis-progress').isVisible());
+  assert.equal(await page.locator('#analysis-progress').getAttribute('aria-valuenow'),'2');
+  assert.equal(await page.locator('#analysis-progress').getAttribute('aria-valuemax'),'6');
+  assert((await page.locator('#analysis-progress').getAttribute('aria-valuetext')).includes('시간 비율은 아닙니다'));
+  assert(await page.evaluate(()=>{
+   const ids=[...document.querySelectorAll('.header-actions button')].map(b=>b.id);
+   return ids.indexOf('mode-map')<ids.indexOf('mode-b')&&ids.indexOf('mode-b')<ids.indexOf('mode-a');
+  }));
+  const elapsed=async()=>Number((await page.locator('#analysis-state').textContent()).match(/(\d+)초 경과/)[1]);
+  const initialElapsed=await elapsed();await page.waitForTimeout(1200);
+  assert(await elapsed()>initialElapsed,'elapsed time must advance without a new stage event');
+  assert.equal(await page.locator('#analysis-progress').getAttribute('aria-valuenow'),'2');
+  await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'complete',text:'분석 완료'}})));
+  await page.waitForTimeout(1100);assert.equal(await page.locator('#analysis-state').textContent(),'분석 완료');
+  await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'loading',text:'재시작',startedAt:Date.now()}})));
+  assert(await elapsed()<=1,'fresh analysis must reset elapsed time');
+  await page.evaluate(()=>window.dispatchEvent(new MessageEvent('message',{data:{type:'status',state:'error',text:'중단'}})));
+  await page.waitForTimeout(1100);assert.equal(await page.locator('#analysis-state').textContent(),'중단');
+  await page.evaluate(id=>{
+   const copy=structuredClone(window.KnitMapBridge.getData());
+   copy.nodes.find(n=>n.id===id).name+='__refreshed';
+   window.dispatchEvent(new MessageEvent('message',{data:{type:'data',data:copy}}));
+  },first.id);
+  await page.setViewportSize({width:1500,height:960});
+  await page.locator('#mode-a').click();
+  if(!await page.locator('#search').isVisible())await page.locator('#toggle-explorer').click();
+  await page.locator('#search').fill('__refreshed');
+  assert((await page.locator('#tree').textContent()).includes('__refreshed'),'fresh analysis must invalidate lookup and explorer caches');
   assert.deepEqual(errors,[]);
   const result={payload,functions:before.nodes,edges:before.edges,visibleExplorerRows:before.rows,totalMs:Date.now()-start,
    localChat:process.env.KNITCODE_BROWSER_CHAT==='1',analysisStatusVisible:true,snapshotHandshake:true,workbenchNavigation:true,metricValuesPreserved:true,panelControls:true,structuredSummary:!!process.env.KNITCODE_SUMMARY_STATE,projectIntroduction:true,continuousFlight:true,rapidSelectionCancellation:true,stableCoordinates:true,semanticZoom:true,sourceNavigation:true,

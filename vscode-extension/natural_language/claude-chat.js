@@ -46,9 +46,10 @@ function runClaude(binary, args, {cwd = os.tmpdir(), signal, input, timeout = 15
   });
 }
 
-function createClaudeChatAdapter(vscode, {locate = findClaude, run = runClaude, onAccountChange = () => {}} = {}) {
+function createClaudeChatAdapter(vscode, {locate = findClaude, run = runClaude, onAccountChange = () => {}, ensureInstalled} = {}) {
   let loginTask, terminal, identity;
   async function session(signal) {
+    if(ensureInstalled && !await ensureInstalled())throw new Error('Claude Code 설치를 완료한 뒤 다시 연결하세요.');
     let info;
     const raw = await run(locate(), [...authFlags, 'auth', 'status', '--json'], {signal});
     try { info = JSON.parse(raw); } catch { throw new Error('Claude Code 로그인 상태를 읽지 못했습니다. CLI를 업데이트해주세요.'); }
@@ -64,14 +65,11 @@ function createClaudeChatAdapter(vscode, {locate = findClaude, run = runClaude, 
     return changed;
   }
   async function login() {
+    if(ensureInstalled && !await ensureInstalled())return false;
     terminal = vscode.window.createTerminal({name: 'KnitCode · Claude 로그인', cwd: os.tmpdir(),
       shellPath: locate(), shellArgs: [...authFlags, 'auth', 'login', '--claudeai'], strictEnv: true, env: accountEnv()});
-    const code = await new Promise(resolve => {
-      const sub = vscode.window.onDidCloseTerminal(closed => {
-        if (closed === terminal) { sub.dispose(); resolve(closed.exitStatus?.code); }
-      });
-      terminal.show();
-    });
+    const {terminalExit}=require('./claude-setup');
+    const code = await terminalExit(vscode, terminal);
     if (code !== 0) return false;
     remember(await session());
     onAccountChange();
@@ -112,4 +110,4 @@ function createClaudeChatAdapter(vscode, {locate = findClaude, run = runClaude, 
     dispose() { terminal?.dispose(); }
   };
 }
-module.exports = {createClaudeChatAdapter};
+module.exports = {createClaudeChatAdapter,findClaude};

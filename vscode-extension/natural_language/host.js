@@ -10,14 +10,14 @@ const {EventEmitter} = require('node:events');
 const accountChanges = new EventEmitter();
 let sharedCodex, sharedClaude;
 
-function attachLocalAnalysis({vscode, context, folder, root, panel, getData, isBusy, safeFile, chatAdapter: adapter}, deps = {}) {
+function attachLocalAnalysis({vscode, context, folder, root, panel, getData, isBusy, safeFile, chatAdapter: adapter, claudeSetup, codexSetup}, deps = {}) {
   const gateway=deps.gateway||createDefaultModelGateway(adapter);
   if (!sharedCodex) {
-    sharedCodex = createCodexChatAdapter(vscode, {context, onAccountChange: () => accountChanges.emit('changed', 'codex')});
+    sharedCodex = createCodexChatAdapter(vscode, {context, ensureInstalled:codexSetup ? ()=>codexSetup.ensure() : undefined, onAccountChange: () => accountChanges.emit('changed', 'codex')});
     context.subscriptions.push(sharedCodex);
   }
   if (!sharedClaude) {
-    sharedClaude = createClaudeChatAdapter(vscode, {onAccountChange: () => accountChanges.emit('changed', 'claude')});
+    sharedClaude = createClaudeChatAdapter(vscode, {ensureInstalled:claudeSetup ? ()=>claudeSetup.ensure() : undefined,onAccountChange: () => accountChanges.emit('changed', 'claude')});
     context.subscriptions.push(sharedClaude);
   }
   const chats = new Map();

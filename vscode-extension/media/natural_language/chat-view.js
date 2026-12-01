@@ -8,7 +8,7 @@
   const providers={
     local:{name:'Ollama',scope:'질문과 관련 소스 일부를 이 컴퓨터의 Ollama에 전달합니다.'},
     codex:{name:'ChatGPT (Codex)',login:'ChatGPT 로그인',scope:'질문을 보내면 관련 코드 발췌, 프로젝트 분석 근거와 이 대화의 최근 메시지를 OpenAI에 전달합니다.'},
-    claude:{name:'Claude · GitHub Copilot',login:'GitHub Copilot 로그인',scope:'질문을 보내면 관련 코드 발췌, 프로젝트 분석 근거와 이 대화의 최근 메시지를 GitHub Copilot의 Claude 모델에 전달합니다.'}
+    claude:{name:'Claude Code',login:'Claude 로그인',scope:'질문을 보내면 관련 코드 발췌, 프로젝트 분석 근거와 이 대화의 최근 메시지를 Claude Code를 통해 Anthropic에 전달합니다.'}
   };
   const saved=new Map(),emptyText=messages.querySelector('.chat-empty').textContent;
   let provider='local',connected=false,busy=false,pendingCard;
@@ -38,7 +38,7 @@
   effort.addEventListener('change',()=>saveOptions().efforts.set(model.value,effort.value));
   function node(tag,text,parent,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;parent.append(n);return n;}
   function setBusy(value){
-    busy=value;send.disabled=value||(provider!=='local'&&!connected);cancel.hidden=!value;
+    busy=value;send.disabled=value||!connected;cancel.hidden=!value;
     input.setAttribute('aria-busy',String(value));for(const button of buttons)button.disabled=value;
     model.disabled=value||!connected||!models.length;
     effort.disabled=value||!connected||!models.find(item=>item.id===model.value)?.efforts.length;
@@ -47,7 +47,8 @@
   function notice(text){$('b-chat-notice').textContent=text;}
   function selection(){return global.KnitB?.getSelection?.()||{};}
   function check(){
-    connection.textContent=providers[provider].name+' 연결 확인 중…';connection.dataset.connected='false';
+    connected=false;setBusy(busy);
+    connection.textContent=provider==='local'?'Ollama와 로컬 모델 준비 중…':providers[provider].name+' 연결 확인 중…';connection.dataset.connected='false';
     post({type:'chatCheck'});
   }
   for(const button of buttons)button.addEventListener('click',()=>{
@@ -65,7 +66,7 @@
   });
   function submit(text){
     const question=(typeof text==='string'?text:input.value).trim();if(!question||busy)return;
-    if(provider!=='local'&&!connected){input.value=question;notice('로그인하고 연결을 확인한 뒤 전송하세요.');return;}
+    if(!connected){input.value=question;notice(provider==='local'?'로컬 모델 준비가 끝난 뒤 전송하세요.':'로그인하고 연결을 확인한 뒤 전송하세요.');return;}
     if(question.length>1500){notice('질문은 1,500자 이하로 입력하세요.');return;}
     const empty=messages.querySelector('.chat-empty');empty?.remove();
     node('p',question,messages,'chat-user');input.value='';notice('');setBusy(true);
@@ -80,11 +81,11 @@
   $('b-chat-clear').addEventListener('click',()=>post({type:'chatClear'}));
   $('b-chat-check').addEventListener('click',check);
   login.addEventListener('click',()=>{
-    notice('로그인을 마친 뒤 연결 확인을 누르세요.');post({type:'chatLogin'});
+    notice('열린 로그인 화면에서 계정을 연결하세요. 완료되면 연결 상태를 확인합니다.');post({type:'chatLogin'});
   });
   switchAccount.addEventListener('click',()=>{
     connected=false;setBusy(false);switchAccount.disabled=true;
-    notice(provider==='claude'?'GitHub Copilot Chat에서 사용할 계정을 선택한 뒤 연결 확인을 누르세요.':'열린 로그인 화면에서 사용할 ChatGPT 계정을 선택하세요.');
+    notice(provider==='claude'?'열린 Claude Code 로그인 화면에서 사용할 Claude 계정을 선택하세요.':'열린 로그인 화면에서 사용할 ChatGPT 계정을 선택하세요.');
     post({type:'chatSwitchAccount'});
   });
   global.KnitChat={suggest(question){
@@ -97,7 +98,7 @@
       if(provider===data.provider){
         input.value='';connected=false;updateModels([]);setBusy(false);
         connection.dataset.connected='false';connection.textContent='계정 연결 확인이 필요합니다.';
-        if(provider==='codex')check();
+        check();
       }
       return;
     }
@@ -110,7 +111,7 @@
       connected=!!data.ok;
       connection.textContent=connected?`${data.accountLabel||data.model} · 연결됨`:(data.text||'연결이 필요합니다.');
       connection.dataset.connected=String(connected);login.hidden=provider==='local'||connected;
-      switchAccount.hidden=provider==='local'||(!connected&&provider!=='claude');
+      switchAccount.hidden=provider==='local'||!connected;
       updateModels(data.models,data.defaultId);setBusy(busy);notice(data.optionsNotice||'');return;
     }
     if(data.type==='chatReset'){
@@ -137,5 +138,5 @@
     }else node('small','인용 근거가 없는 모델 답변입니다. 코드와 대조해주세요.',pendingCard,'chat-muted');
     pendingCard=null;messages.scrollTop=messages.scrollHeight;
   });
-  check();
+  setBusy(false);check();
 })(globalThis);

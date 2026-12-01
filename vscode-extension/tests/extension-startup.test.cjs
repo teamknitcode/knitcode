@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve(__dirname,'../..'),payload=path.join(root,'out/ui-test/analysis.json');
 test('host replays finished analysis to late views and publishes failures without starting duplicate jobs',{},async()=>{
- const commands=new Map(),messages=[],jobs=[],listeners=[];
+ const commands=new Map(),messages=[],jobs=[],listeners=[],setup=[];
  const panel={webview:{postMessage:m=>{messages.push(m);return Promise.resolve(true);},asWebviewUri:u=>u.fsPath,onDidReceiveMessage:fn=>listeners.push(fn)},onDidDispose:()=>{}};
  const uri=fsPath=>({fsPath,scheme:'file'});
  const vscode={ViewColumn:{Beside:2},Uri:{joinPath:(base,...parts)=>uri(path.join(base.fsPath,...parts))},
@@ -12,13 +12,15 @@ test('host replays finished analysis to late views and publishes failures withou
  const sandbox={module:{exports},exports,Buffer,console,process,require:name=>{
   if(name==='vscode')return vscode;
   if(name==='child_process')return{execFile:(...args)=>{jobs.push(args.at(-1));return{kill(){}};}};
-  if(name==='./natural_language/local-provider')return{closeWorker(){}};
+  if(name==='./natural_language/local-provider')return{closeWorker(){},setup:async(_v,_c,_b,options)=>setup.push(['summary',options.background])};
+  if(name==='./natural_language/ollama-setup')return{createManagedOllamaAdapter:()=>({status:async()=>setup.push(['chat'])})};
   if(name==='./natural_language/host')return{attachLocalAnalysis:()=>()=>{}};
   return require(name);
  }};
  vm.runInNewContext(fs.readFileSync(path.join(root,'vscode-extension/extension.js'),'utf8'),sandbox);
  const context={extensionUri:uri(path.join(root,'vscode-extension')),extensionPath:path.join(root,'vscode-extension'),subscriptions:[]};
  sandbox.module.exports.activate(context);await commands.get('knitcodeStatic.open')();
+ assert.deepEqual(setup,[['summary',true],['chat']]);
  const receive=listeners[0];await receive({type:'ready'});assert.equal(jobs.length,1);
  assert.equal(messages.at(-1).state,'loading');
  await receive({type:'viewReady'});assert.equal(jobs.length,1);assert.equal(messages.at(-1).state,'loading');
@@ -30,4 +32,8 @@ test('host replays finished analysis to late views and publishes failures withou
  jobs[1](Object.assign(new Error('missing Python'),{code:'ENOENT'}),'','');
  assert.equal(messages.at(-1).state,'error');assert.match(messages.at(-1).text,/Python/);
  await receive({type:'viewReady'});assert.equal(messages.at(-1).state,'error','cached results must not hide a failed refresh');
+ vscode.workspace.isTrusted=false;
+ await commands.get('knitcodeStatic.open')();
+ await commands.get('knitcodeStatic.setupLocalModel')();
+ assert.equal(setup.length,2);
 });

@@ -108,78 +108,80 @@ test('alternate Codex sign-in commits the new profile only after success and kee
   await adapter.chat(request);assert.equal(lastProfile,active);assert.equal(changed,1);
 });
 
-function copilot(models) {
-  return {
-    lm: {async selectChatModels(selector) { assert.deepEqual(selector, {vendor: 'copilot'}); return models; }},
-    LanguageModelChatMessage: {User: content => ({role: 'user', content})},
-    CancellationTokenSource: class {
-      token = {isCancellationRequested: false};
-      cancel() { this.token.isCancellationRequested = true; }
-      dispose() {}
-    }
-  };
-}
+const session = {loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', email: 'user@example.test'};
 
-test('Claude uses an entitled Copilot model, streams into the existing citation validator and propagates cancellation', async () => {
+test('Claude requires a first-party Claude account before sending evidence', async () => {
+  for (const info of [{loggedIn: false}, {...session, authMethod: 'api_key'}, {...session, apiProvider: 'bedrock'}]) {
+    const adapter = createClaudeChatAdapter({}, {locate: () => 'claude', run: async (_, args, options) => {
+      assert.ok(args.includes('status'));
+      assert.equal(options.input, undefined);
+      return JSON.stringify(info);
+    }});
+    await assert.rejects(adapter.chat(request), /Claude 계정 로그인/);
+  }
+});
+
+test('Claude sends only stdin evidence, disables tools and validates model, effort and citations', async () => {
+  let cwd, answer = reply;
   const abort = new AbortController();
-  let testCancellation = false, result = reply;
-  const model = {id: 'claude-sonnet', family: 'claude', name: 'Claude Sonnet',
-    async sendRequest(messages, options, token) {
-      assert.ok(messages[0].content.includes('return 42'));
-      assert.deepEqual(options, {});
-      if (testCancellation) {
-        abort.abort();
-        assert.ok(token.isCancellationRequested);
-        throw new Error('cancelled');
-      }
-      return {text: (async function* () { yield '```json\n'; yield result; yield '\n```'; })()};
-    }};
-  const adapter = createClaudeChatAdapter(copilot([{id: 'other'}, model]));
-  const gateway = createModelGateway({providers: [adapter], chatProvider: adapter.id});
-  assert.equal((await adapter.status()).model, 'Claude Sonnet');
-  assert.deepEqual((await gateway.chat(request)).sourceIds, ['E1']);
-  result = JSON.stringify({text: '답변', sourceIds: ['forged']});
-  await assert.rejects(gateway.chat(request), /근거 ID/);
-  testCancellation = true;
-  await assert.rejects(gateway.chat({...request, signal: abort.signal}), /cancelled/);
-});
-
-test('Claude reports missing access, never falls back to another model, and invokes Copilot sign-in on demand', async () => {
-  await assert.rejects(createClaudeChatAdapter({}).status(), /업데이트/);
-  const vscode = copilot([{id: 'gpt', sendRequest: () => assert.fail('unexpected provider')}]);
-  await assert.rejects(createClaudeChatAdapter(vscode).chat(request), /이용 권한/);
-  let command;
-  vscode.commands = {
-    getCommands: async () => ['workbench.action.chat.triggerSetup'],
-    executeCommand: async id => { command = id; }
-  };
-  await createClaudeChatAdapter(vscode).login();
-  assert.equal(command, 'workbench.action.chat.triggerSetup');
-});
-
-test('Claude selects the exact account model and forwards native thinking configuration only for supported levels',async()=>{
-  let actual;
-  const model=(id,extra={})=>({id,name:id,family:id,...extra,sendRequest:async(_,options)=>{
-    actual={id,options};return {text:(async function*(){yield reply;})()};
+  const adapter = createClaudeChatAdapter({}, {locate: () => 'claude', run: async (_, args, options) => {
+    if (args.includes('status')) return JSON.stringify(session);
+    assert.deepEqual(fs.readdirSync(options.cwd), []);
+    cwd = options.cwd;
+    assert.ok(args.includes('--no-session-persistence') && args.includes('--strict-mcp-config'));
+    assert.equal(args[args.indexOf('--tools') + 1], '');
+    assert.equal(args[args.indexOf('--model') + 1], 'sonnet');
+    assert.equal(args[args.indexOf('--effort') + 1], 'high');
+    assert.ok(options.input.includes('return 42'));
+    assert.equal(options.signal, abort.signal);
+    return answer;
   }});
-  const vscode=copilot([model('claude-sonnet'),model('claude-opus',{capabilities:{supportsAdaptiveThinking:true}})]);
-  vscode.version='1.148.0';
-  const adapter=createClaudeChatAdapter(vscode);
-  const catalog=await adapter.status();
-  assert.equal(catalog.defaultId,'claude-sonnet');
-  assert.deepEqual(catalog.models[1].efforts,['low','medium','high']);
-  await adapter.chat({...request,options:{modelId:'claude-opus',effort:'high'}});
-  assert.deepEqual(actual,{id:'claude-opus',options:{configuration:{reasoningEffort:'high'},modelOptions:{_enableThinking:true}}});
-  await assert.rejects(adapter.chat({...request,options:{modelId:'claude-sonnet',effort:'high'}}),/깊이/);
-  await assert.rejects(adapter.chat({...request,options:{modelId:'missing'}}),/모델/);
-  vscode.version='1.85.0';assert.deepEqual((await adapter.status()).models[1].efforts,[]);
+  assert.equal((await adapter.status()).accountLabel, session.email);
+  const gateway = createModelGateway({providers: [adapter], chatProvider: 'claude'});
+  const prompt = {...request, signal: abort.signal, options: {modelId: 'sonnet', effort: 'high'}};
+  assert.deepEqual((await gateway.chat(prompt)).sourceIds, ['E1']);
+  assert.equal(fs.existsSync(cwd), false);
+  answer = JSON.stringify({text: '답변', sourceIds: ['forged']});
+  await assert.rejects(gateway.chat(prompt), /근거 ID/);
+  await assert.rejects(gateway.chat({...request, options: {modelId: 'invalid'}}), /모델/);
+  await assert.rejects(gateway.chat({...request, options: {modelId: 'haiku', effort: 'high'}}), /깊이/);
+  abort.abort();
+  await assert.rejects(gateway.chat(prompt), /취소/);
 });
 
-test('Claude account switch opens the Copilot account preference picker, including internal commands',async()=>{
-  let action;
-  const id='_manageAccountPreferencesForExtension';
-  const adapter=createClaudeChatAdapter({commands:{
-    getCommands:async filtered=>filtered?[]:[id],executeCommand:async(...args)=>{action=args;}
+test('Claude login shares one terminal, checks the actual session on exit, and refreshes only on success', async () => {
+  let close, options, changed = 0, shown = 0, verified = 0, info = {loggedIn: false};
+  const terminal = {show() { shown++; }, exitStatus: {code: 0}};
+  const adapter = createClaudeChatAdapter({window: {
+    createTerminal(value) { options = value; return terminal; },
+    onDidCloseTerminal(fn) { close = fn; return {dispose() {}}; }
+  }}, {locate: () => '/bin/claude', onAccountChange: () => changed++, run: async () => {
+    verified++; return JSON.stringify(info);
   }});
-  assert.ok((await adapter.login(true)).needsCheck);assert.deepEqual(action,[id,'github.copilot-chat','github']);
+  const first = adapter.login();
+  assert.equal(adapter.login(), first);
+  assert.equal(shown, 2);
+  assert.equal(options.shellPath, '/bin/claude');
+  assert.deepEqual(options.shellArgs.slice(-3), ['auth', 'login', '--claudeai']);
+  close(terminal);
+  await assert.rejects(first, /로그인/);
+  assert.equal(changed, 0);
+  info = session;
+  const next = adapter.login(true); close(terminal);
+  assert.equal(await next, true);
+  assert.equal(changed, 1);
+  terminal.exitStatus.code = 1;
+  const cancelled = adapter.login(true); close(terminal);
+  assert.equal(await cancelled, false);
+  assert.equal(verified, 2);
+});
+
+test('Claude detects an account switched outside the extension before sending previous messages', async () => {
+  let info = session, resets = 0;
+  const adapter = createClaudeChatAdapter({}, {locate: () => 'claude', onAccountChange: () => resets++,
+    run: async (_, args) => { assert.ok(args.includes('status')); return JSON.stringify(info); }});
+  await adapter.status();
+  info = {...session, email: 'other@example.test'};
+  await assert.rejects(adapter.chat(request), /계정이 변경/);
+  assert.equal(resets, 1);
 });

@@ -3,24 +3,25 @@ const {createLocalController} = require('./local-controller');
 
 const {installs} = require('./local-provider');
 const {createDefaultModelGateway} = require('./model-adapters');
-const {createOllamaChatAdapter}=require('./ollama-chat');
 const {createCodexChatAdapter} = require('./codex-chat');
 const {createClaudeChatAdapter} = require('./claude-chat');
 const {createChatController}=require('./chat-controller');
 const {EventEmitter} = require('node:events');
 const accountChanges = new EventEmitter();
-let sharedCodex;
+let sharedCodex, sharedClaude;
 
-function attachLocalAnalysis({vscode, context, folder, root, panel, getData, isBusy, safeFile}, deps = {}) {
-  const adapter=deps.chatAdapter||createOllamaChatAdapter(()=>{const config=vscode.workspace.getConfiguration('knitcodeStatic');return{endpoint:config.get('localChatEndpoint','http://127.0.0.1:11434'),model:config.get('localChatModel','qwen3:8b'),timeout:config.get('localChatTimeout',120000)};});
+function attachLocalAnalysis({vscode, context, folder, root, panel, getData, isBusy, safeFile, chatAdapter: adapter}, deps = {}) {
   const gateway=deps.gateway||createDefaultModelGateway(adapter);
   if (!sharedCodex) {
     sharedCodex = createCodexChatAdapter(vscode, {context, onAccountChange: () => accountChanges.emit('changed', 'codex')});
     context.subscriptions.push(sharedCodex);
   }
-  const claude = createClaudeChatAdapter(vscode, {onAccountChange: () => accountChanges.emit('changed', 'claude')});
+  if (!sharedClaude) {
+    sharedClaude = createClaudeChatAdapter(vscode, {onAccountChange: () => accountChanges.emit('changed', 'claude')});
+    context.subscriptions.push(sharedClaude);
+  }
   const chats = new Map();
-  for (const [provider, chatAdapter] of [['local', adapter], ['codex', sharedCodex], ['claude', claude]]) {
+  for (const [provider, chatAdapter] of [['local', adapter], ['codex', sharedCodex], ['claude', sharedClaude]]) {
     chats.set(provider, createChatController({vscode, root, getData, isBusy, adapter: chatAdapter,
       gateway: provider === 'local' ? gateway : createDefaultModelGateway(chatAdapter),
       post: message => panel.webview.postMessage({...message, provider}),

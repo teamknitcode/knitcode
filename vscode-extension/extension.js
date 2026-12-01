@@ -7,7 +7,17 @@ const { execFile } = require("child_process");
 
 function activate(context) {
   const localProvider = require("./natural_language/local-provider");
-  context.subscriptions.push({ dispose: localProvider.closeWorker });
+  const localChat = require("./natural_language/ollama-setup").createManagedOllamaAdapter(vscode, context);
+  context.subscriptions.push(localChat, { dispose: localProvider.closeWorker });
+
+  function prepareModels(background) {
+    if (!vscode.workspace.isTrusted) return;
+    return Promise.all([
+      localProvider.setup(vscode, context, undefined, { background }),
+      localChat.status().catch(error => vscode.window.showErrorMessage(error.message)),
+    ]);
+  }
+
   context.subscriptions.push(
     vscode.commands.registerCommand("knitcodeStatic.setupLocalGpu", () =>
       localProvider.setup(vscode, context, "cuda"),
@@ -15,7 +25,7 @@ function activate(context) {
   );
   context.subscriptions.push(
     vscode.commands.registerCommand("knitcodeStatic.setupLocalModel", () =>
-      require("./natural_language/local-provider").setup(vscode, context),
+      prepareModels(false),
     ),
   );
   context.subscriptions.push(
@@ -42,6 +52,7 @@ function activate(context) {
         );
         return;
       }
+      void prepareModels(true).catch(error => vscode.window.showErrorMessage(error.message));
       const root = folder.uri.fsPath;
       const activeFile = vscode.window.activeTextEditor?.document.uri;
       const initialFile =
@@ -260,6 +271,7 @@ function activate(context) {
           getData: () => data,
           isBusy: () => busy,
           safeFile,
+          chatAdapter: localChat,
         },
       );
       function sendSnapshot() {

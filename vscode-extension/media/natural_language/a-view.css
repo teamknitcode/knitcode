@@ -21,3 +21,8 @@
   #a-explanation .summary-fields { grid-template-columns: 1fr; gap: 3px; }
   #a-explanation .summary-fields dd { margin-bottom: 8px; }
 }
+/* Installation-only presentation; installed model states keep their original styles. */
+#a-explanation .ai-install-panel { background: var(--ui-surface,var(--surface)); border: 1px solid var(--line); border-radius: 8px; padding: 12px; width: 100%; }
+#a-explanation .ai-install-title { display: flex; align-items: center; gap: 8px; }
+#a-explanation .ai-install-title .ui-icon { color: var(--ui-accent,var(--accent)); }
+#a-explanation .ai-install-panel button { border-color: var(--ui-accent,var(--accent)); color: var(--ui-accent,var(--accent)); background: var(--selection); padding: 7px 12px; }

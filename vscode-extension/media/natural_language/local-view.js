@@ -36,12 +36,12 @@
   }
   function renderRuntime(state,id){
     const section=document.getElementById?.('dynamic-analysis');if(!section)return;
-    section.replaceChildren();node('h3','실행 관측',section);
+    section.replaceChildren();const heading=node('div',undefined,section);heading.className='runtime-heading';if(global.KnitUI)heading.append(global.KnitUI.icon('dynamic'));node('h3','실행 관측',heading);
     const observation=state.runtimeObservation;
     global.KnitUI?.observation(id,observation);
     if(observation){
-      const value=node('p',`${observation.profileCalls.toLocaleString()}회 호출 이벤트 · ${observation.complete?'완료 기록':'부분 기록'}`,section);value.className='runtime-content runtime-observed';
-    }else node('p',state.runtime==='연결된 실행 기록이 없습니다.'?'실행 기록 없음':state.runtime?'검증된 호출 횟수 없음':'실행 기록 확인 전',section).className='runtime-content';
+      const value=node('p',`${observation.profileCalls.toLocaleString()}회 호출 이벤트 · ${observation.complete?'완료 기록':'부분 기록'}`,heading);value.className='runtime-content runtime-observed';
+    }else node('p',state.runtime==='연결된 실행 기록이 없습니다.'?'실행 기록 없음':state.runtime?'검증된 호출 횟수 없음':'실행 기록 확인 전',heading).className='runtime-content';
     if(state.runtime){const details=node('details',undefined,section);node('summary','실행 근거와 관측 범위',details);node('p',state.runtime,details);}
   }
   function render(box,id,post){
@@ -63,8 +63,14 @@
       if(state.state==='complete')node('button','새 요약 준비',actions,()=>prepare(true));
       if (installation && installation.setupAvailable !== false && (!installation.codeReady || !installation.koReady)) {
         if (installation.installing) node('small','모델 설치 중…',actions);
-        else node('button',installation.codeReady ? '한국어 번역 모델 추가' : '요약·번역 모델 설치',
-          actions,()=>post({type:'roleLocalSetup'}));
+        else if (!installation.codeReady) {
+          const panel=node('div',undefined,actions);panel.className='ai-install-panel';
+          const title=node('div',undefined,panel);title.className='ai-install-title';
+          if(global.KnitUI)title.append(global.KnitUI.icon('ai'));
+          node('strong','로컬 모델 설치 필요',title);
+          node('p','선택한 함수의 역할을 로컬 모델로 요약합니다.',panel);
+          node('button','요약·번역 모델 설치',panel,()=>post({type:'roleLocalSetup'}));
+        } else node('button','한국어 번역 모델 추가',actions,()=>post({type:'roleLocalSetup'}));
       }
     } else node('button','로컬 요청 취소',actions,()=>post({type:'roleLocalCancel',id}));
     if(state.text){const status=node('p',state.text,box);status.setAttribute('role','status');if(state.state==='loading')status.className='ai-loading';}

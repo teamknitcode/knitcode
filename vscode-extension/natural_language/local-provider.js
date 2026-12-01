@@ -121,20 +121,36 @@ async function generate({context,model,bundle,signal,preference='auto'}) {
     return result;
   } finally {running=false;}
 }
-async function setup(vscode,context,requestedBackend) {
+async function setupInterpreter(config,runtime) {
+  const custom=config.get('localSetupPython','');
+  const existing=execution(runtime).python;
+  if(custom || fs.existsSync(existing))return [custom || existing];
+  const candidates=process.platform==='win32'
+    ? [['py','-3.11'],['py','-3.12'],['py','-3.13'],['python']]
+    : [['python3'],['python3.11'],['python3.12'],['python3.13']];
+  const configured=config.get('pythonPath','');
+  if(configured)candidates.unshift([configured]);
+  for(const [binary,...args] of candidates){
+    try{
+      const result=await runProcess(binary,[...args,'-I','-c','import sys; sys.exit(not (3,11) <= sys.version_info[:2] <= (3,13))'],{cwd:runtime,timeout:10000});
+      if(result.code===0)return [binary,...args];
+    }catch{ /* Try the next interpreter. */ }
+  }
+  throw new Error('CodeT5 설치에 필요한 Python 3.11~3.13을 찾지 못했습니다. knitcodeStatic.localSetupPython 설정을 확인하세요.');
+}
+async function setup(vscode,context,requestedBackend,{background=false}={}) {
   if(!vscode.workspace.isTrusted)return;
-  if(running){vscode.window.showInformationMessage('다른 로컬 작업이 진행 중입니다.');return;}
+  if(running){if(!background)vscode.window.showInformationMessage('다른 로컬 작업이 진행 중입니다.');return;}
   const config=vscode.workspace.getConfiguration('knitcodeStatic');
   const model=config.get('localModel','base');
   if(!['small','base'].includes(model))throw new Error('로컬 모델 설정을 확인하세요.');
   const backend=requestedBackend || config.get('localDevice','auto');
+  const ready=installation(context,model);
+  if(background && ready.codeReady && ready.koReady)return;
   closeWorker();
-  const custom=config.get('localSetupPython','');
-  const installedPython = execution(runtimePath(context)).python;
-  const reusePython = !custom && fs.existsSync(installedPython);
-  const python = custom || (reusePython ? installedPython : process.platform==='win32' ? 'py' : 'python3');
-  const prefix = !custom && !reusePython && process.platform==='win32' ? ['-3.11'] : [];
-  const output=vscode.window.createOutputChannel('KnitCode Local Model');output.show(true);
+  const output=vscode.window.createOutputChannel('KnitCode Local Model');
+  context.subscriptions.push(output);
+  if(!background)output.show(true);
   const runtime=runtimePath(context);
   fs.mkdirSync(runtime,{recursive:true});
   output.appendLine(`CodeT5 ${model} 및 Argos 영어→한국어 번역 모델을 준비합니다. 기존 설치를 재사용합니다.`);
@@ -144,7 +160,8 @@ async function setup(vscode,context,requestedBackend) {
       const controller=new AbortController();const sub=token.onCancellationRequested(()=>controller.abort());
       if(token.isCancellationRequested)controller.abort();
       try {
-        const r=await runProcess(python,[...prefix,'-I','-B',path.join(__dirname,'local_model.py'),'--setup','--runtime',runtime,'--model',model,'--backend',backend],
+        const [python,...prefix]=await setupInterpreter(config,runtime);
+        const r=await runProcess(python,[...prefix,'-I','-B',path.join(__dirname,'setup_locked.py'),path.join(runtime,'setup.lock'),path.join(__dirname,'local_model.py'),'--setup','--runtime',runtime,'--model',model,'--backend',backend],
           {signal:controller.signal,timeout:1800000,onOutput:text=>output.append(text),cwd:runtime});
         if(r.code!==0)throw new Error('로컬 모델 설치 실패. 출력 로그를 확인하세요. Python 3.11~3.13 경로는 knitcodeStatic.localSetupPython에서 지정할 수 있습니다.');
       } finally{sub.dispose();}

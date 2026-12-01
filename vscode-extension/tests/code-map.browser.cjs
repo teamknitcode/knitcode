@@ -110,11 +110,17 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
     await emit({type:'chatState', provider:'codex', state:'complete', requestId:'chat-1', text:'예시 답변',
       sources:[{id:'E1', file:'example.py', start:1, title:'예시'}]});
     await toggle('Claude').click();
+    await emit({type:'chatConnection',provider:'claude',ok:false,text:'Claude 계정 로그인이 필요합니다.'});
+    await page.getByRole('button',{name:'Claude 로그인',exact:true}).click();
+    assert(await page.evaluate(()=>window.previewMessages.some(m=>m.type==='chatLogin'&&m.provider==='claude')));
+    const checks=await page.evaluate(()=>window.previewMessages.filter(m=>m.type==='chatCheck'&&m.provider==='claude').length);
+    await emit({type:'chatAccountChanged',provider:'claude'});
+    assert.equal(await page.evaluate(()=>window.previewMessages.filter(m=>m.type==='chatCheck'&&m.provider==='claude').length),checks+1);
     await emit({type:'chatConnection',provider:'claude',ok:true,model:'Sonnet',defaultId:'sonnet',models:[{id:'sonnet',name:'Sonnet',efforts:[]}]});
     assert.equal(await page.locator('#b-chat-model').inputValue(),'sonnet');
     assert(await page.locator('#b-chat-effort').isDisabled());
     assert.equal(await page.locator('.chat-answer').count(), 0);
-    assert.match(await page.locator('#b-chat-scope').textContent(), /GitHub Copilot/);
+    assert.match(await page.locator('#b-chat-scope').textContent(), /Anthropic/);
     await toggle('Local').click();
     assert(await page.locator('#b-chat-options').isHidden());
     assert.equal(await draft.inputValue(), '로컬 질문 초안');

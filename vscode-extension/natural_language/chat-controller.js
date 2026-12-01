@@ -12,12 +12,7 @@ function createChatController({vscode,root,getData,isBusy,gateway,adapter,post,o
     if(message.type==='chatCheck'||message.type==='chatLogin'||message.type==='chatSwitchAccount'){
       const attempt=++connectionAttempt;
       try{
-        let login;
-        if(message.type!=='chatCheck') login=await adapter.login?.(message.type==='chatSwitchAccount');
-        if(login?.needsCheck){
-          if(!disposed)send({type:'chatConnection',ok:false,canSwitch:true,text:'Copilot 계정을 선택한 뒤 연결 확인을 누르세요.'});
-          return;
-        }
+        if(message.type!=='chatCheck') await adapter.login?.(message.type==='chatSwitchAccount');
         if(disposed||attempt!==connectionAttempt)return;
         const status=await adapter.status();
         if(attempt===connectionAttempt)send({type:'chatConnection',ok:true,...status});

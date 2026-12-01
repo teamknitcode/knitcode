@@ -25,28 +25,36 @@ function requestJSON(endpoint,route,{body,signal,timeout=120000}={}){
     });
     function resolveResult(data){finish(null,data);}
     const abort=()=>{req.destroy();finish(new Error('질문을 취소했습니다.'));};
-    const timer=setTimeout(()=>{req.destroy();finish(new Error('응답 시간 제한을 초과했습니다. 질문을 좁히거나 더 작은 로컬 모델을 사용하세요.'));},timeout);
+    const timer=setTimeout(()=>{req.destroy();finish(Object.assign(new Error(route==='/api/chat'?'응답 시간 제한을 초과했습니다. 질문을 좁히거나 더 작은 로컬 모델을 사용하세요.':'Ollama 서버 응답 시간이 초과되었습니다.'),{code:'ETIMEDOUT'}));},timeout);
     signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
-    req.on('error',error=>finish(new Error(error.code==='ECONNREFUSED'?'Ollama에 연결할 수 없습니다. 로컬 서버를 실행한 뒤 연결 확인을 누르세요.':`로컬 연결 오류: ${error.message}`)));
+    req.on('error',error=>finish(Object.assign(new Error(`Ollama 연결 오류: ${error.message}`),{code:error.code})));
     req.end(input);
   });
 }
 const {SYSTEM}=require('./chat-prompt');
 const FORMAT=require('./chat-response.schema.json');
+function validateSettings(config){
+  localEndpoint(config.endpoint);
+  const reference = /^(?:[\w][\w.-]*(?::\d+)?\/)?(?:[\w][\w.-]*\/)?[\w][\w.-]*(?::[\w][\w.-]*)?$/;
+  if(typeof config.model!=='string'||config.model.length>160||!reference.test(config.model)||/cloud/i.test(config.model))
+    throw new Error('로컬 Ollama 모델 이름을 확인하세요.');
+}
+async function modelStatus(config,signal){
+  validateSettings(config);
+  const response=await requestJSON(config.endpoint,'/api/tags',{signal,timeout:5000});
+  if(!Array.isArray(response.models))throw new Error('설정된 주소에서 Ollama 모델 목록을 읽지 못했습니다.');
+  const names=[config.model,config.model+':latest'];
+  const found=response.models.find(m=>names.includes(m.name)||names.includes(m.model));
+  if(!found)throw Object.assign(new Error(`로컬 모델이 없습니다. 연결 확인을 눌러 ${config.model} 다운로드를 다시 시도하세요.`),{code:'MODEL_MISSING'});
+  if(found.remote_host||found.remote_model)throw new Error('클라우드 모델은 이 로컬 대화에서 사용할 수 없습니다.');
+  return {model:config.model,endpoint:config.endpoint};
+}
 function createOllamaChatAdapter(getSettings){
-  async function status(signal){
-    const config=getSettings();localEndpoint(config.endpoint);
-    if(typeof config.model!=='string'||!config.model.trim()||config.model.length>160||/cloud/i.test(config.model))throw new Error('다운로드된 로컬 모델 이름을 설정하세요.');
-    const response=await requestJSON(config.endpoint,'/api/tags',{signal,timeout:5000});
-    const found=(response.models||[]).find(m=>m.name===config.model||m.model===config.model);
-    if(!found)throw new Error(`로컬 모델이 없습니다. 터미널에서 ollama pull ${config.model} 을 실행하세요.`);
-    if(found.remote_host||found.remote_model)throw new Error('클라우드 모델은 이 로컬 대화에서 사용할 수 없습니다.');
-    return {model:config.model,endpoint:config.endpoint};
-  }
+  const status=signal=>modelStatus(getSettings(),signal);
   return {id:'ollama-local',name:'Ollama',version:'1',status,
     cacheKey:()=>JSON.stringify(getSettings()),
     async chat({messages,sources,signal}){
-      const config=getSettings();await status(signal);
+      const config=getSettings();await modelStatus(config,signal);
       const started=Date.now();
       const history=messages.slice(-7).map(m=>({role:m.role==='assistant'?'assistant':'user',content:String(m.content).slice(0,1500)}));
       const response=await requestJSON(config.endpoint,'/api/chat',{signal,timeout:config.timeout||120000,body:{model:config.model,
@@ -57,4 +65,4 @@ function createOllamaChatAdapter(getSettings){
       return {...parsed,sourceIds:Array.isArray(parsed.sourceIds)?[...new Set(parsed.sourceIds)]:parsed.sourceIds,model:config.model,seconds:Math.round((Date.now()-started)/100)/10};
     }};
 }
-module.exports={createOllamaChatAdapter,localEndpoint,requestJSON};
+module.exports={createOllamaChatAdapter,localEndpoint,requestJSON,modelStatus};

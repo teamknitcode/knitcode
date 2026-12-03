@@ -1,0 +1,9 @@
+{
+  "dataset_manifest_sha256": "4cdf39a5cab5614501b968107062a0a1c77888a547175f99a3d057024fe6fd40",
+  "train_config_sha256": "50938b2e87f4701a1082f89fd02668d3650832dd3fe592292052dd6cb788b5a4",
+  "scripts": {
+    "run_qa_sft_mlx.py": "49df9199d0b89ce9e07daafd2ee9c3b4e4208b35094e7964854a503641954760",
+    "qa_sft_metrics.py": "46ed510270a31acbd93ee25fd46cdd65b5752be32ed9320a70bbcc1c985c63b1",
+    "run_qa_experiment.py": "880e5f520fdb66917c8e93f185dfda78558eec3c5037ccb5e430d9c6ff3ec27d"
+  }
+}

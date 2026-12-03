@@ -1,0 +1,43 @@
+{
+  "elapsed_seconds": 5973.42664950015,
+  "samples": 1000,
+  "epochs": 1,
+  "final_validation_loss": 0.009921426884829998,
+  "config": {
+    "model": "<REPO_ROOT>/out/qwen-sft-20261203/base-model",
+    "train": true,
+    "fine_tune_type": "lora",
+    "optimizer": "adam",
+    "optimizer_config": {
+      "adam": {}
+    },
+    "data": "<REPO_ROOT>/out/qwen-sft-20261203/mlx-data",
+    "seed": 20261203,
+    "num_layers": 8,
+    "batch_size": 2,
+    "iters": 500,
+    "val_batches": -1,
+    "learning_rate": 0.0001,
+    "steps_per_report": 10,
+    "steps_per_eval": 250,
+    "resume_adapter_file": null,
+    "adapter_path": "<REPO_ROOT>/out/qwen-sft-20261203/adapters",
+    "save_every": 250,
+    "test": false,
+    "test_batches": -1,
+    "max_seq_length": 1536,
+    "grad_checkpoint": false,
+    "grad_accumulation_steps": 1,
+    "clear_cache_threshold": 4000000000,
+    "lr_schedule": null,
+    "lora_parameters": {
+      "rank": 8,
+      "dropout": 0.0,
+      "scale": 16.0
+    },
+    "mask_prompt": true,
+    "report_to": null,
+    "project_name": null,
+    "trust_remote_code": false
+  }
+}

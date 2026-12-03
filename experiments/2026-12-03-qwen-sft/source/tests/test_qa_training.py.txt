@@ -1,0 +1,97 @@
+"""Checks for conservative, source-derived QA labels (no model or source execution)."""
+import ast
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts.prepare_qa_training import (build, digest, facts, functions, make_record,
+                                        normalized_function, select_balanced, snippet, verify)
+
+
+class QATrainingTests(unittest.TestCase):
+    def record(self, code, task, split='train', name='demo'):
+        fn = ast.parse(code).body[0]
+        p = dict(name=name, commit='a'*40, split=split, repository='https://github.com/example/'+name,
+                 license='MIT')
+        return make_record(p, 'src/demo.py', code.encode(), fn.name, fn, task, 'SYSTEM', 'seed')
+
+    def test_parameters_defaults_are_syntax_not_evaluated_values(self):
+        code = 'def f(a, /, b=make_value(), *args, c, d=None, **kw):\n    return b\n'
+        value = facts(ast.parse(code).body[0])
+        self.assertEqual(value['parameters'], [dict(name='a', kind='posonly'), dict(name='b', kind='positional'),
+            dict(name='args', kind='vararg'), dict(name='c', kind='kwonly'),
+            dict(name='d', kind='kwonly'), dict(name='kw', kind='kwarg')])
+        self.assertEqual(value['defaults'], [dict(name='b', expression='make_value()'), dict(name='d', expression='None')])
+        answer = json.loads(self.record(code, 'defaults')['messages'][-1]['content'])
+        self.assertIn('실제 계산 결과는 단정하지', answer['text'])
+        self.assertIn('make_value()', answer['text'])
+
+    def test_nested_function_class_and_lambda_are_not_parent_facts(self):
+        code = '''def parent(x):
+    def child():
+        if secret_condition():
+            raise RuntimeError('child')
+        return 999
+    class C:
+        def method(self):
+            return 777
+    return x
+'''
+        value = facts(ast.parse(code).body[0])
+        self.assertEqual(value['returns'], ['x'])
+        self.assertEqual(value['raises'], [])
+        self.assertEqual(value['conditions'], [])
+        self.assertEqual([n for n, _ in functions(ast.parse(code))], ['parent', 'parent.child', 'parent.C.method'])
+
+    def test_header_only_evidence_never_leaks_a_one_line_or_multiline_body(self):
+        for code in ['def f(x): return secret_answer(x)\n',
+                     'class A:\n    def f(\n        self, x: dict[str, int] = {}\n    ):\n        return hidden(x)\n']:
+            tree = ast.parse(code); name, fn = next(functions(tree))
+            text, _, _, _ = snippet(code.split('\n'), fn, True)
+            self.assertTrue(text.rstrip().endswith(':'))
+            self.assertNotIn('return', text)
+            self.assertNotIn('hidden', text)
+            self.assertNotIn('secret_answer', text)
+
+    def test_secrets_and_overlong_evidence_are_rejected(self):
+        secret = 'sk-' + 'A'*30
+        self.assertIsNone(self.record(f'def f():\n    return "{secret}"\n', 'returns'))
+        self.assertIsNone(self.record('def f():\n    return "' + 'x'*3100 + '"\n', 'returns'))
+
+    def test_per_function_cap_and_project_split_audit(self):
+        records = [self.record('def f(x=1):\n    if x < 0:\n        raise ValueError(x)\n    return x\n', task)
+                   for task in ['parameters', 'defaults', 'returns', 'raises', 'conditions', 'insufficient']]
+        self.assertEqual(len(select_balanced(records, 10, 'seed')), 2)
+        self.assertEqual(normalized_function(ast.parse('def a(x): return x').body[0]),
+                         normalized_function(ast.parse('def b(y): return y').body[0]))
+
+    def test_full_build_verification_and_tampered_answers_fail_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp); roots = {}; projects = []
+            for i, split in enumerate(['train', 'validation', 'test']):
+                path = base/split;path.mkdir();origin='https://github.com/example/'+split
+                source = f'def fn_{i}(x, y={i}):\n    return x + {i}\n'.encode()
+                roots[str(path.resolve())] = {'origin': origin, 'src/a.py': source, 'LICENSE': b'MIT fixture license'}
+                projects.append(dict(name=split, path=str(path), split=split, repository=origin,
+                                     license='MIT', prefixes=['src'], license_files=['LICENSE']))
+            def fake_git(repo, *args):
+                f=roots[str(repo)]
+                if args[0]=='rev-parse':return b'a'*40
+                if args[0]=='remote':return f['origin'].encode()
+                if args[0]=='show':return f[args[1].split(':',1)[1]]
+                if args[0]=='ls-tree':
+                    return b'100644 blob abc\tsrc/a.py\n' if args[-1]=='src/a.py' else b'src/a.py\n'
+                raise AssertionError(args)
+            output=base/'dataset';config=dict(seed='test', counts=dict(train=2,validation=2,test=2),projects=projects)
+            with patch('scripts.prepare_qa_training.git', side_effect=fake_git):
+                build(config,output)
+            self.assertEqual(verify(output)['counts'],dict(train=2,validation=2,test=2))
+            path=output/'train.audit.jsonl';rows=[json.loads(line) for line in path.read_text().splitlines()]
+            rows[0]['messages'][-1]['content']=json.dumps(dict(text='invented answer',sourceIds=['forged']))
+            path.write_text('\n'.join(json.dumps(r) for r in rows)+'\n')
+            manifest=json.loads((output/'manifest.json').read_text());manifest['files'][path.name]=digest(path.read_bytes())
+            (output/'manifest.json').write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError,'Answer differs'):
+                verify(output)

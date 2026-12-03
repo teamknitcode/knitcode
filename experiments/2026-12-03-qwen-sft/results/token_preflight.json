@@ -1,0 +1,23 @@
+{
+  "train": {
+    "count": 1000,
+    "max_tokens": 1140,
+    "median_tokens": 512.0,
+    "total_tokens": 553735,
+    "max_target_tokens": 162
+  },
+  "validation": {
+    "count": 200,
+    "max_tokens": 1042,
+    "median_tokens": 501.0,
+    "total_tokens": 110717,
+    "max_target_tokens": 140
+  },
+  "test": {
+    "count": 200,
+    "max_tokens": 1119,
+    "median_tokens": 499.0,
+    "total_tokens": 110682,
+    "max_target_tokens": 197
+  }
+}

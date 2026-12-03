@@ -1,0 +1,5 @@
+{
+  "original_sha256": "46ed510270a31acbd93ee25fd46cdd65b5752be32ed9320a70bbcc1c985c63b1",
+  "final_sha256": "445df2d8c77a8115dbeb9e71e22286aacef04adb44823be6c166a6db0dc069de",
+  "reason": "Recognize fenced/plain return statements, declared names and plain parameter mentions; tested on reference and synthetic counterexamples. Recompute both phases from saved raw outputs using this identical metric. No training hyperparameters changed."
+}

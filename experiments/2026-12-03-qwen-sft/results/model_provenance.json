@@ -1,0 +1,6 @@
+{
+  "repository": "mlx-community/Qwen3-8B-4bit",
+  "revision": "545dc4251c05440727734bcd94334791f6ab0192",
+  "base_model": "Qwen/Qwen3-8B",
+  "precision": "MLX 4-bit"
+}

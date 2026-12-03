@@ -1,0 +1,39 @@
+import copy
+import json
+from pathlib import Path
+import unittest
+from scripts.qa_sft_metrics import score, canonical
+
+ROOT=Path(__file__).resolve().parents[1]
+
+class QASFTMetricsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows=[json.loads(l) for l in (ROOT/'training/qa_v1/dataset/train.audit.jsonl').read_text().splitlines()]
+
+    def test_reference_answers_are_supported_and_protocol_valid(self):
+        for row in self.rows:
+            with self.subTest(id=row['id']):
+                result=score(row,row['messages'][-1]['content'])
+                self.assertTrue(result['json_valid']);self.assertTrue(result['citation_exact'])
+                self.assertEqual(result['reference_expr_total'],result['reference_expr_found'])
+                self.assertEqual(result['quoted_expr_total'],result['quoted_expr_supported'])
+                if result['unanswerable']:self.assertTrue(result['correct_refusal'])
+
+    def test_wrong_expression_or_forged_citation_is_not_credited(self):
+        row=next(r for r in self.rows if r['metadata']['task']=='conditions')
+        result=score(row,json.dumps({'text':'- 조건은 `nonexistent_guard(123)`입니다.','sourceIds':['forged']}))
+        self.assertEqual(result['reference_expr_found'],0);self.assertEqual(result['quoted_expr_supported'],0)
+        self.assertFalse(result['citation_exact'])
+
+    def test_ast_normalization_and_invalid_json_are_distinguished(self):
+        self.assertEqual(canonical(' x + ( 1 ) '),canonical('x+1'))
+        row=self.rows[0];result=score(row,'malformed answer')
+        self.assertFalse(result['json_valid']);self.assertFalse(result['citation_exact'])
+
+    def test_fenced_and_plain_return_expressions_are_recognized(self):
+        from scripts.qa_sft_metrics import code_expressions
+        expected=canonical('x + 1')
+        self.assertIn(expected,code_expressions('```python\nreturn x+1\n```'))
+        self.assertIn(expected,code_expressions('return x + 1'))
+        self.assertNotIn(expected,code_expressions('```python\nreturn x+2\n```'))

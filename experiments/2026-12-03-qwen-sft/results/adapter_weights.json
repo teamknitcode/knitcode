@@ -1,0 +1,9 @@
+{
+  "path": "out/qwen-sft-20261203/adapters/adapters.safetensors",
+  "sha256": "f456943c1d09cb3e4e4f5e9c67cf46c4ea6fe0b2e7c2bca1719d32f0c35056e5",
+  "bytes": 19410732,
+  "tensor_count": 112,
+  "trained_lora_b_tensors": 56,
+  "all_finite": true,
+  "all_lora_b_nonzero": true
+}

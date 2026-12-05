@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "dataset_validation": {
+    "passed": true,
+    "counts": {
+      "train": 1000,
+      "validation": 200,
+      "test": 200
+    },
+    "tasks": {
+      "parameters": 228,
+      "conditions": 199,
+      "decorators": 165,
+      "insufficient": 208,
+      "defaults": 192,
+      "returns": 224,
+      "raises": 184
+    },
+    "source_files": 254,
+    "cross_split_project_overlap": 0,
+    "cross_split_canonical_function_overlap": 0,
+    "human_reviewed": false,
+    "scope": "Syntactic reference labels, not general program semantics or independent human GT."
+  },
+  "paired_test_prompts": 200,
+  "summary_recomputation": "matched",
+  "baseline_code_provenance": "matched",
+  "weights_and_inference_rerun": false,
+  "baseline_reference_expression_recall": 0.5800865800865801,
+  "trained_reference_expression_recall": 0.7575757575757576
+}

@@ -1,0 +1,125 @@
+{
+  "seed": "knitcode-qa-20261203-v1",
+  "counts": {
+    "train": 1000,
+    "validation": 200,
+    "test": 200
+  },
+  "projects": [
+    {
+      "name": "flask",
+      "path": "out/qa-training-sources/flask",
+      "split": "train",
+      "repository": "https://github.com/pallets/flask.git",
+      "license": "BSD-3-Clause",
+      "prefixes": [
+        "src/flask"
+      ],
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "commit": "d086db856be187255b8ec61ef409357393020f32"
+    },
+    {
+      "name": "requests",
+      "path": "out/qa-training-sources/requests",
+      "split": "train",
+      "repository": "https://github.com/psf/requests.git",
+      "license": "Apache-2.0",
+      "prefixes": [
+        "src/requests",
+        "requests"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "commit": "3c7baaa05ab4aa49cc819ce3a819d260de19c157"
+    },
+    {
+      "name": "click",
+      "path": "out/qa-training-sources/click",
+      "split": "train",
+      "repository": "https://github.com/pallets/click.git",
+      "license": "BSD-3-Clause",
+      "prefixes": [
+        "src/click"
+      ],
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "commit": "08b803cf32ceb2ae6a772c62d5da42757a897d44"
+    },
+    {
+      "name": "itsdangerous",
+      "path": "out/qa-training-sources/itsdangerous",
+      "split": "train",
+      "repository": "https://github.com/pallets/itsdangerous.git",
+      "license": "BSD-3-Clause",
+      "prefixes": [
+        "src/itsdangerous"
+      ],
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "commit": "672971d66a2ef9f85151e53283113f33d642dabd"
+    },
+    {
+      "name": "markupsafe",
+      "path": "out/qa-training-sources/markupsafe",
+      "split": "train",
+      "repository": "https://github.com/pallets/markupsafe.git",
+      "license": "BSD-3-Clause",
+      "prefixes": [
+        "src/markupsafe"
+      ],
+      "license_files": [
+        "LICENSE.txt"
+      ],
+      "commit": "4e111271b1494995708a9e878a10829b5e10c7ba"
+    },
+    {
+      "name": "attrs",
+      "path": "out/qa-training-sources/attrs",
+      "split": "train",
+      "repository": "https://github.com/python-attrs/attrs.git",
+      "license": "MIT",
+      "prefixes": [
+        "src/attr",
+        "src/attrs"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "commit": "cfc9a33b8f8624b8d02075b18a1984fa2f367377"
+    },
+    {
+      "name": "rich",
+      "path": "out/qa-training-sources/rich",
+      "split": "validation",
+      "repository": "https://github.com/Textualize/rich.git",
+      "license": "MIT",
+      "prefixes": [
+        "rich"
+      ],
+      "license_files": [
+        "LICENSE"
+      ],
+      "commit": "3a109ccdffe5b2d0e30684a304fbd388e99ce57b"
+    },
+    {
+      "name": "django",
+      "path": "out/qa-training-sources/django",
+      "split": "test",
+      "repository": "https://github.com/django/django.git",
+      "license": "BSD-3-Clause",
+      "prefixes": [
+        "django"
+      ],
+      "license_files": [
+        "LICENSE",
+        "LICENSE.python"
+      ],
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2"
+    }
+  ]
+}

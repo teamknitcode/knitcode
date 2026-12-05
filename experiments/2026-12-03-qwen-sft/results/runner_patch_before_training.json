@@ -1,0 +1,6 @@
+{
+  "baseline_runner_sha256": "49df9199d0b89ce9e07daafd2ee9c3b4e4208b35094e7964854a503641954760",
+  "training_runner_sha256": "8d7b2abd7db990cb8be6a5d58e57ae57d7881703853b5068355e85e6098b2223",
+  "evaluation_function_unchanged": true,
+  "reason": "Call train_model directly so explicit reporting callback is retained; mlx_lm.lora.run replaces callbacks."
+}

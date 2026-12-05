@@ -1,0 +1,798 @@
+{
+  "method": "assistant comparison of committed source snippet and saved model outputs; no independent human review",
+  "human_reviewed": false,
+  "cases": [
+    {
+      "id": "9e73696b273a120b40483b65",
+      "file": "django/db/backends/postgresql/features.py",
+      "function": "DatabaseFeatures.django_test_skips",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 124,
+        "file": "django/db/backends/postgresql/features.py",
+        "id": "Ed0080033ab",
+        "kind": "code",
+        "start": 93,
+        "text": "django/db/backends/postgresql/features.py:93–124\n@cached_property\ndef django_test_skips(self):\n    skips = {\n        \"opclasses are PostgreSQL only.\": {\n            \"indexes.tests.SchemaIndexesNotPostgreSQLTests.\"\n            \"test_create_index_ignores_opclasses\",\n        },\n        \"PostgreSQL requires casting to text.\": {\n            \"lookup.tests.LookupTests.test_textfield_exact_null\",\n        },\n    }\n    if self.connection.settings_dict[\"OPTIONS\"].get(\"pool\"):\n        skips.update(\n            {\n                \"Pool does implicit health checks\": {\n                    \"backends.base.test_base.ConnectionHealthChecksTests.\"\n                    \"test_health_checks_enabled\",\n                    \"backends.base.test_base.ConnectionHealthChecksTests.\"\n                    \"test_set_autocommit_health_checks_enabled\",\n                },\n            }\n        )\n    if self.uses_server_side_binding:\n        skips.update(\n            {\n                \"The actual query cannot be determined for server side bindings\": {\n                    \"backends.base.test_base.ExecuteWrapperTests.\"\n                    \"test_wrapper_debug\",\n                }\n            },\n        )\n    return skips",
+        "title": "DatabaseFeatures.django_test_skips",
+        "truncated": false
+      },
+      "question": "DatabaseFeatures.django_test_skips에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@cached_property  \nDatabaseFeatures.django_test_skips  \n\nsourceIds  \n[\"Ed0080033ab\"]",
+      "trained_output": "{\"sourceIds\":[\"Ed0080033ab\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "5d42c091e32b90c1a4c5c7ab",
+      "file": "django/contrib/auth/forms.py",
+      "function": "SetPasswordMixin.validate_passwords",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "sensitive_variables('password1', 'password2')"
+      ],
+      "source": {
+        "end": 120,
+        "file": "django/contrib/auth/forms.py",
+        "id": "E0a74813b2f",
+        "kind": "code",
+        "start": 106,
+        "text": "django/contrib/auth/forms.py:106–120\n@sensitive_variables(\"password1\", \"password2\")\ndef validate_passwords(\n    self,\n    password1_field_name=\"password1\",\n    password2_field_name=\"password2\",\n):\n    password1 = self.cleaned_data.get(password1_field_name)\n    password2 = self.cleaned_data.get(password2_field_name)\n\n    if password1 and password2 and password1 != password2:\n        error = ValidationError(\n            self.error_messages[\"password_mismatch\"],\n            code=\"password_mismatch\",\n        )\n        self.add_error(password2_field_name, error)",
+        "title": "SetPasswordMixin.validate_passwords",
+        "truncated": false
+      },
+      "question": "SetPasswordMixin.validate_passwords에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@sensitive_variables(\\\"password1\\\", \\\"password2\\\")",
+      "trained_output": "{\"sourceIds\":[\"E0a74813b2f\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `sensitive_variables(\\\"password1\\\", \\\"password2\\\")`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 0,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "baseline_escaping_artifact",
+      "note": "원본이 따옴표를 과도하게 이스케이프해 파싱 실패. 정답 내용의 개념적 누락으로 단정하지 않음"
+    },
+    {
+      "id": "f9912be12732a98c4a18a427",
+      "file": "django/db/backends/utils.py",
+      "function": "CursorDebugWrapper.debug_sql",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "contextmanager"
+      ],
+      "source": {
+        "end": 163,
+        "file": "django/db/backends/utils.py",
+        "id": "E27342d5aba",
+        "kind": "code",
+        "start": 128,
+        "text": "django/db/backends/utils.py:128–163\n@contextmanager\ndef debug_sql(\n    self, sql=None, params=None, use_last_executed_query=False, many=False\n):\n    start = time.monotonic()\n    try:\n        yield\n    finally:\n        stop = time.monotonic()\n        duration = stop - start\n        if use_last_executed_query:\n            sql = self.db.ops.last_executed_query(self.cursor, sql, params)\n        try:\n            times = len(params) if many else \"\"\n        except TypeError:\n            # params could be an iterator.\n            times = \"?\"\n        self.db.queries_log.append(\n            {\n                \"sql\": \"%s times: %s\" % (times, sql) if many else sql,\n                \"time\": \"%.3f\" % duration,\n            }\n        )\n        logger.debug(\n            \"(%.3f) %s; args=%s; alias=%s\",\n            duration,\n            sql,\n            params,\n            self.db.alias,\n            extra={\n                \"duration\": duration,\n                \"sql\": sql,\n                \"params\": params,\n                \"alias\": self.db.alias,\n            },\n        )",
+        "title": "CursorDebugWrapper.debug_sql",
+        "truncated": false
+      },
+      "question": "CursorDebugWrapper.debug_sql에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@contextmanager  \ndef debug_sql(...):  \n\nsourceIds  \n[\"E27342d5aba\"]",
+      "trained_output": "{\"sourceIds\":[\"E27342d5aba\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `contextmanager`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "cd3672375f68d0460bc68d58",
+      "file": "django/tasks/base.py",
+      "function": "Task.module_path",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 148,
+        "file": "django/tasks/base.py",
+        "id": "Ec83003d988",
+        "kind": "code",
+        "start": 146,
+        "text": "django/tasks/base.py:146–148\n@property\ndef module_path(self):\n    return qualname(self.func)",
+        "title": "Task.module_path",
+        "truncated": false
+      },
+      "question": "Task.module_path 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@property\ndef module_path(self):\n    return qualname(self.func)\n\nsourceIds\n[\"Ec83003d988\"]",
+      "trained_output": "{\"sourceIds\":[\"Ec83003d988\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "f4f8de0eca34eb8a11c3e752",
+      "file": "django/template/defaultfilters.py",
+      "function": "escapejs_filter",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "register.filter('escapejs')",
+        "stringfilter"
+      ],
+      "source": {
+        "end": 82,
+        "file": "django/template/defaultfilters.py",
+        "id": "E3d3083df5c",
+        "kind": "code",
+        "start": 78,
+        "text": "django/template/defaultfilters.py:78–82\n@register.filter(\"escapejs\")\n@stringfilter\ndef escapejs_filter(value):\n    \"\"\"Hex encode characters for use in JavaScript strings.\"\"\"\n    return escapejs(value)",
+        "title": "escapejs_filter",
+        "truncated": false
+      },
+      "question": "escapejs_filter에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@register.filter(\"escapejs\")  \n@stringfilter  \n\nsourceIds: [\"E3d3083df5c\"]",
+      "trained_output": "{\"sourceIds\":[\"E3d3083df5c\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `stringfilter`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 2,
+      "trained_found": 1,
+      "reference_total": 2,
+      "classification": "actual_omission",
+      "note": "데코레이터 2개 중 register.filter(\"escapejs\") 누락"
+    },
+    {
+      "id": "c23b0c61f7a02fe75fabbd4d",
+      "file": "django/contrib/gis/geos/geometry.py",
+      "function": "GEOSGeometryBase.ewkt",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 408,
+        "file": "django/contrib/gis/geos/geometry.py",
+        "id": "Eff5a07291f",
+        "kind": "code",
+        "start": 402,
+        "text": "django/contrib/gis/geos/geometry.py:402–408\n@property\ndef ewkt(self):\n    \"\"\"\n    Return the EWKT (SRID + WKT) of the Geometry.\n    \"\"\"\n    srid = self.srid\n    return \"SRID=%s;%s\" % (srid, self.wkt) if srid else self.wkt",
+        "title": "GEOSGeometryBase.ewkt",
+        "truncated": false
+      },
+      "question": "GEOSGeometryBase.ewkt 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@property\ndjango/contrib/gis/geos/geometry.py:402–408",
+      "trained_output": "{\"sourceIds\":[\"Eff5a07291f\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "aa2cac249ff4583f5efb4768",
+      "file": "django/db/models/fields/__init__.py",
+      "function": "Field.db_returning",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 976,
+        "file": "django/db/models/fields/__init__.py",
+        "id": "E84a0285fe0",
+        "kind": "code",
+        "start": 973,
+        "text": "django/db/models/fields/__init__.py:973–976\n@property\ndef db_returning(self):\n    \"\"\"Private API intended only to be used by Django itself.\"\"\"\n    return self.has_db_default()",
+        "title": "Field.db_returning",
+        "truncated": false
+      },
+      "question": "Field.db_returning 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@property\nField.db_returning 정의 위에 적힌 데코레이터 표현식은 `@property`입니다.  \n이 데코레이터는 메서드를 속성처럼 사용할 수 있도록 합니다.  \ndjango/db/models/fields/__init__.py:973–976",
+      "trained_output": "{\"sourceIds\":[\"E84a0285fe0\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "bfdbc99f9fe57340864136eb",
+      "file": "django/db/models/sql/where.py",
+      "function": "WhereNode.contains_over_clause",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 263,
+        "file": "django/db/models/sql/where.py",
+        "id": "Eb90870a0dd",
+        "kind": "code",
+        "start": 261,
+        "text": "django/db/models/sql/where.py:261–263\n@cached_property\ndef contains_over_clause(self):\n    return self._contains_over_clause(self)",
+        "title": "WhereNode.contains_over_clause",
+        "truncated": false
+      },
+      "question": "WhereNode.contains_over_clause에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@cached_property  \ndef contains_over_clause(self):  \n    return self._contains_over_clause(self)  \n\nsourceIds  \n[\"Eb90870a0dd\"]",
+      "trained_output": "{\"sourceIds\":[\"Eb90870a0dd\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "9375a400621f9b6782901371",
+      "file": "django/forms/boundfield.py",
+      "function": "BoundField.aria_describedby",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 315,
+        "file": "django/forms/boundfield.py",
+        "id": "E8e3e311d64",
+        "kind": "code",
+        "start": 304,
+        "text": "django/forms/boundfield.py:304–315\n@property\ndef aria_describedby(self):\n    # Preserve aria-describedby set on the widget.\n    if self.field.widget.attrs.get(\"aria-describedby\"):\n        return None\n    aria_describedby = []\n    if self.auto_id and not self.is_hidden:\n        if self.help_text:\n            aria_describedby.append(f\"{self.auto_id}_helptext\")\n        if self.errors:\n            aria_describedby.append(f\"{self.auto_id}_error\")\n    return \" \".join(aria_describedby)",
+        "title": "BoundField.aria_describedby",
+        "truncated": false
+      },
+      "question": "BoundField.aria_describedby 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@property\ndjango/forms/boundfield.py:304–315",
+      "trained_output": "{\"sourceIds\":[\"E8e3e311d64\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "a52012796b91044e51d8d5c6",
+      "file": "django/contrib/gis/db/backends/mysql/operations.py",
+      "function": "MySQLOperations.mysql",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 25,
+        "file": "django/contrib/gis/db/backends/mysql/operations.py",
+        "id": "E5364c9f4d0",
+        "kind": "code",
+        "start": 23,
+        "text": "django/contrib/gis/db/backends/mysql/operations.py:23–25\n@cached_property\ndef mysql(self):\n    return not self.connection.mysql_is_mariadb",
+        "title": "MySQLOperations.mysql",
+        "truncated": false
+      },
+      "question": "MySQLOperations.mysql에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@cached_property  \ndef mysql(self):  \n    return not self.connection.mysql_is_mariadb  \n\nsourceIds: [\"E5364c9f4d0\"]",
+      "trained_output": "{\"sourceIds\":[\"E5364c9f4d0\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "04270b5f78faf62ae1d085fa",
+      "file": "django/db/models/indexes.py",
+      "function": "IndexExpression.register_wrappers",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "classmethod"
+      ],
+      "source": {
+        "end": 326,
+        "file": "django/db/models/indexes.py",
+        "id": "Ee02436953a",
+        "kind": "code",
+        "start": 324,
+        "text": "django/db/models/indexes.py:324–326\n@classmethod\ndef register_wrappers(cls, *wrapper_classes):\n    cls.wrapper_classes = wrapper_classes",
+        "title": "IndexExpression.register_wrappers",
+        "truncated": false
+      },
+      "question": "IndexExpression.register_wrappers 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "`@classmethod` 데코레이터가 사용되었습니다.  \n이 데코레이터는 `register_wrappers` 메서드가 클래스 메서드임을 나타냅니다.  \n이 메서드는 `cls.wrapper_classes`에 wrapper 클래스들을 할당합니다.  \n이 코드는 `django/db/models/indexes.py` 파일의 324–326 줄에 있습니다.  \n`IndexExpression.register_wrappers` 메서드는 `*wrapper_classes`를 인자로 받습니다.",
+      "trained_output": "{\"sourceIds\":[\"Ee02436953a\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `classmethod`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "fd7bad0c2c96344438ba658c",
+      "file": "django/contrib/gis/gdal/geometries.py",
+      "function": "OGRGeometry.centroid",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 592,
+        "file": "django/contrib/gis/gdal/geometries.py",
+        "id": "E040b1c5620",
+        "kind": "code",
+        "start": 586,
+        "text": "django/contrib/gis/gdal/geometries.py:586–592\n@property\ndef centroid(self):\n    \"\"\"Return the centroid (a Point) of this Polygon.\"\"\"\n    # The centroid is a Point, create a geometry for this.\n    p = OGRGeometry(OGRGeomType(\"Point\"))\n    capi.get_centroid(self.ptr, p.ptr)\n    return p",
+        "title": "OGRGeometry.centroid",
+        "truncated": false
+      },
+      "question": "OGRGeometry.centroid 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@property\nE040b1c5620",
+      "trained_output": "{\"sourceIds\":[\"E040b1c5620\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "590083c3262c59757c195a3e",
+      "file": "django/db/models/query.py",
+      "function": "RawQuerySet.model_fields",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 2611,
+        "file": "django/db/models/query.py",
+        "id": "E89676d111a",
+        "kind": "code",
+        "start": 2601,
+        "text": "django/db/models/query.py:2601–2611\n@cached_property\ndef model_fields(self):\n    \"\"\"A dict mapping column names to model field names.\"\"\"\n    converter = connections[self.db].introspection.identifier_converter\n    return {\n        converter(field.column): field\n        for field in self.model._meta.fields\n        # Fields with None \"column\" should be ignored\n        # (e.g. CompositePrimaryKey).\n        if field.column\n    }",
+        "title": "RawQuerySet.model_fields",
+        "truncated": false
+      },
+      "question": "RawQuerySet.model_fields에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@cached_property  \ndjango/db/models/query.py:2601–2611  \n\nsourceIds  \n[\"E89676d111a\"]",
+      "trained_output": "{\"sourceIds\":[\"E89676d111a\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "ae787169609833822e07c9be",
+      "file": "django/views/decorators/csp.py",
+      "function": "_make_csp_decorator.decorator._wrapped_sync_view",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "wraps(view_func)"
+      ],
+      "source": {
+        "end": 26,
+        "file": "django/views/decorators/csp.py",
+        "id": "E7757c91026",
+        "kind": "code",
+        "start": 22,
+        "text": "django/views/decorators/csp.py:22–26\n@wraps(view_func)\ndef _wrapped_sync_view(request, *args, **kwargs):\n    response = view_func(request, *args, **kwargs)\n    setattr(response, config_attr_name, config_attr_value)\n    return response",
+        "title": "_make_csp_decorator.decorator._wrapped_sync_view",
+        "truncated": false
+      },
+      "question": "_make_csp_decorator.decorator._wrapped_sync_view에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "django/views/decorators/csp.py 파일의 _wrapped_sync_view 함수에 데코레이터가 적용되어 있습니다.  \n@wraps(view_func)  \n@_make_csp_decorator.decorator  \ntext  \nE7757c91026",
+      "trained_output": "{\"sourceIds\":[\"E7757c91026\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `_wrapped_sync_view`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 0,
+      "reference_total": 1,
+      "classification": "actual_wrong_expression",
+      "note": "wraps(view_func) 대신 함수 이름 _wrapped_sync_view를 데코레이터라고 답함. 원본에도 별도의 추가 데코레이터 추정 오류가 있어, 원본 답변 전체가 정답이라는 뜻은 아님."
+    },
+    {
+      "id": "d5f831251d126e2e8301b95e",
+      "file": "django/db/backends/mysql/base.py",
+      "function": "DatabaseWrapper.mysql_server_info",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 423,
+        "file": "django/db/backends/mysql/base.py",
+        "id": "E94834b355d",
+        "kind": "code",
+        "start": 421,
+        "text": "django/db/backends/mysql/base.py:421–423\n@cached_property\ndef mysql_server_info(self):\n    return self.mysql_server_data[\"version\"]",
+        "title": "DatabaseWrapper.mysql_server_info",
+        "truncated": false
+      },
+      "question": "DatabaseWrapper.mysql_server_info 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@cached_property  \nE94834b355d",
+      "trained_output": "{\"sourceIds\":[\"E94834b355d\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "013028c30d9e9e7bb29ce466",
+      "file": "django/contrib/admin/helpers.py",
+      "function": "AdminForm.errors",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 78,
+        "file": "django/contrib/admin/helpers.py",
+        "id": "Efa01741a56",
+        "kind": "code",
+        "start": 76,
+        "text": "django/contrib/admin/helpers.py:76–78\n@property\ndef errors(self):\n    return self.form.errors",
+        "title": "AdminForm.errors",
+        "truncated": false
+      },
+      "question": "AdminForm.errors에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@property\ndef errors(self):\n    return self.form.errors\n\nsourceIds\n[\"Efa01741a56\"]",
+      "trained_output": "{\"sourceIds\":[\"Efa01741a56\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "b090c6192303146e1ba06404",
+      "file": "django/core/checks/database.py",
+      "function": "check_database_backends",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "register(Tags.database)"
+      ],
+      "source": {
+        "end": 14,
+        "file": "django/core/checks/database.py",
+        "id": "Ea6c4c48fd4",
+        "kind": "code",
+        "start": 6,
+        "text": "django/core/checks/database.py:6–14\n@register(Tags.database)\ndef check_database_backends(databases=None, **kwargs):\n    if databases is None:\n        return []\n    issues = []\n    for alias in databases:\n        conn = connections[alias]\n        issues.extend(conn.validation.check(**kwargs))\n    return issues",
+        "title": "check_database_backends",
+        "truncated": false
+      },
+      "question": "check_database_backends에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@register(Tags.database)  \ncheck_database_backends 함수에 선언된 데코레이터는 `@register(Tags.database)`입니다.  \n이 데코레이터는 `check_database_backends` 함수를 특정 태그(`database`)로 등록합니다.  \n이 함수는 데이터베이스 뒤엔드를 확인하는 데 사용됩니다.  \n`@register`는 Django의 데코레이터로, 특정 범주에 체크를 등록합니다.  \n`Tags.database`는 이 체크가 데이터베이스 관련임을 나타냅니다.",
+      "trained_output": "{\"sourceIds\":[\"Ea6c4c48fd4\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `register(Tags.database)`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "7a1fbf80921650c8ef0bd3fe",
+      "file": "django/db/models/options.py",
+      "function": "Options.many_to_many",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 615,
+        "file": "django/db/models/options.py",
+        "id": "E363b5164f0",
+        "kind": "code",
+        "start": 599,
+        "text": "django/db/models/options.py:599–615\n@cached_property\ndef many_to_many(self):\n    \"\"\"\n    Return a list of all many to many fields on the model and its parents.\n\n    Private API intended only to be used by Django itself; get_fields()\n    combined with filtering of field properties is the public API for\n    obtaining this list.\n    \"\"\"\n    return make_immutable_fields_list(\n        \"many_to_many\",\n        (\n            f\n            for f in self._get_fields(reverse=False)\n            if f.is_relation and f.many_to_many\n        ),\n    )",
+        "title": "Options.many_to_many",
+        "truncated": false
+      },
+      "question": "Options.many_to_many 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@cached_property  \nE363b5164f0",
+      "trained_output": "{\"sourceIds\":[\"E363b5164f0\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "c68a1ed18a700d911563e125",
+      "file": "django/conf/urls/i18n.py",
+      "function": "is_language_prefix_patterns_used",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "functools.cache"
+      ],
+      "source": {
+        "end": 34,
+        "file": "django/conf/urls/i18n.py",
+        "id": "E2494b1d66c",
+        "kind": "code",
+        "start": 23,
+        "text": "django/conf/urls/i18n.py:23–34\n@functools.cache\ndef is_language_prefix_patterns_used(urlconf):\n    \"\"\"\n    Return a tuple of two booleans: (\n        `True` if i18n_patterns() (LocalePrefixPattern) is used in the URLconf,\n        `True` if the default language should be prefixed\n    )\n    \"\"\"\n    for url_pattern in get_resolver(urlconf).url_patterns:\n        if isinstance(url_pattern.pattern, LocalePrefixPattern):\n            return True, url_pattern.pattern.prefix_default_language\n    return False, False",
+        "title": "is_language_prefix_patterns_used",
+        "truncated": false
+      },
+      "question": "is_language_prefix_patterns_used에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@functools.cache  \nis_language_prefix_patterns_used 함수에 적용된 데코레이터는 functools.cache입니다.  \nE2494b1d66c",
+      "trained_output": "{\"sourceIds\":[\"E2494b1d66c\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `functools.cache`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "08edcb1f5fd7fc44387c1d11",
+      "file": "django/contrib/staticfiles/management/commands/collectstatic.py",
+      "function": "Command.local",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 39,
+        "file": "django/contrib/staticfiles/management/commands/collectstatic.py",
+        "id": "Ec6b6fb8cf4",
+        "kind": "code",
+        "start": 33,
+        "text": "django/contrib/staticfiles/management/commands/collectstatic.py:33–39\n@cached_property\ndef local(self):\n    try:\n        self.storage.path(\"\")\n    except NotImplementedError:\n        return False\n    return True",
+        "title": "Command.local",
+        "truncated": false
+      },
+      "question": "Command.local 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "@cached_property  \nEc6b6fb8cf4",
+      "trained_output": "{\"sourceIds\":[\"Ec6b6fb8cf4\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "9085b5b4a1a68fc089fc5a73",
+      "file": "django/contrib/gis/gdal/srs.py",
+      "function": "SpatialReference.linear_name",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 231,
+        "file": "django/contrib/gis/gdal/srs.py",
+        "id": "Ef8a8d89139",
+        "kind": "code",
+        "start": 227,
+        "text": "django/contrib/gis/gdal/srs.py:227–231\n@property\ndef linear_name(self):\n    \"Return the name of the linear units.\"\n    units, name = capi.linear_units(self.ptr, byref(c_char_p()))\n    return name",
+        "title": "SpatialReference.linear_name",
+        "truncated": false
+      },
+      "question": "SpatialReference.linear_name에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@property\ndef linear_name(self):",
+      "trained_output": "{\"sourceIds\":[\"Ef8a8d89139\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "b447d70ddef86440e044068f",
+      "file": "django/dispatch/dispatcher.py",
+      "function": "Signal.asend.sync_send",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "sync_to_async"
+      ],
+      "source": {
+        "end": 305,
+        "file": "django/dispatch/dispatcher.py",
+        "id": "Ef30a4cd20c",
+        "kind": "code",
+        "start": 299,
+        "text": "django/dispatch/dispatcher.py:299–305\n@sync_to_async\ndef sync_send():\n    responses = []\n    for receiver in sync_receivers:\n        response = receiver(signal=self, sender=sender, **named)\n        responses.append((receiver, response))\n    return responses",
+        "title": "Signal.asend.sync_send",
+        "truncated": false
+      },
+      "question": "Signal.asend.sync_send에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@sync_to_async  \ndjango/dispatch/dispatcher.py:299–305  \nSignal.asend.sync_send 데코레이터는 @sync_to_async로 선언되었습니다.",
+      "trained_output": "{\"sourceIds\":[\"Ef30a4cd20c\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `sync_to_async`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "6873aa4c113cc8296cf4b1fc",
+      "file": "django/template/defaultfilters.py",
+      "function": "yesno",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "register.filter(is_safe=False)"
+      ],
+      "source": {
+        "end": 892,
+        "file": "django/template/defaultfilters.py",
+        "id": "E73f605ee39",
+        "kind": "code",
+        "start": 861,
+        "text": "django/template/defaultfilters.py:861–892\n@register.filter(is_safe=False)\ndef yesno(value, arg=None):\n    \"\"\"\n    Given a string mapping values for true, false, and (optionally) None,\n    return one of those strings according to the value:\n\n    ==========  ======================  ==================================\n    Value       Argument                Outputs\n    ==========  ======================  ==================================\n    ``True``    ``\"yeah,no,maybe\"``     ``yeah``\n    ``False``   ``\"yeah,no,maybe\"``     ``no``\n    ``None``    ``\"yeah,no,maybe\"``     ``maybe``\n    ``None``    ``\"yeah,no\"``           ``\"no\"`` (converts None to False\n                                        if no mapping for None is given.\n    ==========  ======================  ==================================\n    \"\"\"\n    if arg is None:\n        # Translators: Please do not add spaces around commas.\n        arg = gettext(\"yes,no,maybe\")\n    bits = arg.split(\",\")\n    if len(bits) < 2:\n        return value  # Invalid arg.\n    try:\n        yes, no, maybe = bits\n    except ValueError:\n        # Unpack list of wrong size (no \"maybe\" value provided).\n        yes, no, maybe = bits[0], bits[1], bits[1]\n    if value is None:\n        return maybe\n    if value:\n        return yes\n    return no",
+        "title": "yesno",
+        "truncated": false
+      },
+      "question": "yesno 정의 위에 적힌 데코레이터 표현식을 알려주세요.",
+      "baseline_output": "`@register.filter(is_safe=False)`  \nE73f605ee39",
+      "trained_output": "{\"sourceIds\":[\"E73f605ee39\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `is_safe=False`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 0,
+      "reference_total": 1,
+      "classification": "actual_incomplete_expression",
+      "note": "register.filter(is_safe=False) 호출 전체 대신 is_safe=False 인자만 답함"
+    },
+    {
+      "id": "5452e73b9000f6496366de5a",
+      "file": "django/db/models/fields/related_descriptors.py",
+      "function": "ManyToManyDescriptor.through",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 1062,
+        "file": "django/db/models/fields/related_descriptors.py",
+        "id": "E229f32fd66",
+        "kind": "code",
+        "start": 1057,
+        "text": "django/db/models/fields/related_descriptors.py:1057–1062\n@property\ndef through(self):\n    # through is provided so that you have easy access to the through\n    # model (Book.authors.through) for inlines, etc. This is done as\n    # a property to ensure that the fully resolved value is returned.\n    return self.rel.through",
+        "title": "ManyToManyDescriptor.through",
+        "truncated": false
+      },
+      "question": "ManyToManyDescriptor.through에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@property  \ndef through(self):  \n    return self.rel.through  \n\nsourceIds: [\"E229f32fd66\"]",
+      "trained_output": "{\"sourceIds\":[\"E229f32fd66\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "6d54669056c09c87f5440945",
+      "file": "django/contrib/gis/db/backends/base/models.py",
+      "function": "SpatialRefSysMixin.name",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "property"
+      ],
+      "source": {
+        "end": 44,
+        "file": "django/contrib/gis/db/backends/base/models.py",
+        "id": "E202aee5e5b",
+        "kind": "code",
+        "start": 41,
+        "text": "django/contrib/gis/db/backends/base/models.py:41–44\n@property\ndef name(self):\n    \"Return the projection name.\"\n    return self.srs.name",
+        "title": "SpatialRefSysMixin.name",
+        "truncated": false
+      },
+      "question": "SpatialRefSysMixin.name에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@property\ndef name(self):\n    \"Return the projection name.\"\n    return self.srs.name\n\nsourceIds\n[\"E202aee5e5b\"]",
+      "trained_output": "{\"sourceIds\":[\"E202aee5e5b\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "28e5d440a4dfe47dbff81dc9",
+      "file": "django/forms/widgets.py",
+      "function": "Media._normalize_js",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "staticmethod"
+      ],
+      "source": {
+        "end": 155,
+        "file": "django/forms/widgets.py",
+        "id": "Eba12de59b3",
+        "kind": "code",
+        "start": 153,
+        "text": "django/forms/widgets.py:153–155\n@staticmethod\ndef _normalize_js(js):\n    return [(path if hasattr(path, \"__html__\") else Script(path)) for path in js]",
+        "title": "Media._normalize_js",
+        "truncated": false
+      },
+      "question": "Media._normalize_js에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@staticmethod  \ndef _normalize_js(js):  \n    return [(path if hasattr(path, \"__html__\") else Script(path)) for path in js]  \n\nsourceIds: [\"Eba12de59b3\"]",
+      "trained_output": "{\"sourceIds\":[\"Eba12de59b3\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `staticmethod`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "41d4f153c41a441799d7431f",
+      "file": "django/contrib/admin/templatetags/admin_modify.py",
+      "function": "submit_row_tag",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "register.tag(name='submit_row')"
+      ],
+      "source": {
+        "end": 120,
+        "file": "django/contrib/admin/templatetags/admin_modify.py",
+        "id": "Ec1964e8f76",
+        "kind": "code",
+        "start": 116,
+        "text": "django/contrib/admin/templatetags/admin_modify.py:116–120\n@register.tag(name=\"submit_row\")\ndef submit_row_tag(parser, token):\n    return InclusionAdminNode(\n        \"submit_row\", parser, token, func=submit_row, template_name=\"submit_line.html\"\n    )",
+        "title": "submit_row_tag",
+        "truncated": false
+      },
+      "question": "submit_row_tag에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@register.tag(name=\"submit_row\")  \ndef submit_row_tag(parser, token):  \n    return InclusionAdminNode(  \n        \"submit_row\", parser, token, func=submit_row, template_name=\"submit_line.html\"  \n    )  \n\nsourceIds  \n[\"Ec1964e8f76\"]",
+      "trained_output": "{\"sourceIds\":[\"Ec1964e8f76\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `register.tag(name='submit_row')`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "c12e653b5e3b71153e3601a2",
+      "file": "django/core/paginator.py",
+      "function": "Paginator.count",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "cached_property"
+      ],
+      "source": {
+        "end": 185,
+        "file": "django/core/paginator.py",
+        "id": "E567f3bb445",
+        "kind": "code",
+        "start": 179,
+        "text": "django/core/paginator.py:179–185\n@cached_property\ndef count(self):\n    \"\"\"Return the total number of objects, across all pages.\"\"\"\n    c = getattr(self.object_list, \"count\", None)\n    if callable(c) and not inspect.isbuiltin(c) and method_has_no_args(c):\n        return c()\n    return len(self.object_list)",
+        "title": "Paginator.count",
+        "truncated": false
+      },
+      "question": "Paginator.count에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@cached_property  \nPaginator.count 메서드에 적용된 데코레이터는 `@cached_property`입니다.  \n이 데코레이터는 메서드를 속성으로 변환하여, 동일한 메서드가 여러 번 호출될 때 결과를 캐시하여 효율성을 높입니다.  \n이 데코레이터는 `Paginator.count` 메서드에 적용되어 있으며, 코드 상에서는 `@cached_property`가 첫 번째로 선언된 데코레이터입니다.  \n`@cached_property`는 `Paginator.count` 메서드에 적용된 유일한 데코레이터입니다.  \n`@cached_property`는 `Paginator.count` 메서드에 적용된 데코레이터이며, 코드 상에서는 `@cached_property`가 첫 번째로 선언된 데코레이터입니다.  \n`@cached_property`는 `Paginator.count` 메서드에 적용된 데코레이터이며, 코드 상에서는 `@cached_property`가 첫 번째로 선언된 데코레이터입니다.",
+      "trained_output": "{\"sourceIds\":[\"E567f3bb445\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `cached_property`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    },
+    {
+      "id": "0969b60d67f408d866261885",
+      "file": "django/core/checks/security/csrf.py",
+      "function": "check_csrf_middleware",
+      "commit": "fe7b7dc8b47937e6e4e7979a8b2ec1ba0fa122b2",
+      "expected_decorators": [
+        "register(Tags.security, deploy=True)"
+      ],
+      "source": {
+        "end": 30,
+        "file": "django/core/checks/security/csrf.py",
+        "id": "Ef5ef058e35",
+        "kind": "code",
+        "start": 27,
+        "text": "django/core/checks/security/csrf.py:27–30\n@register(Tags.security, deploy=True)\ndef check_csrf_middleware(app_configs, **kwargs):\n    passed_check = _csrf_middleware()\n    return [] if passed_check else [W003]",
+        "title": "check_csrf_middleware",
+        "truncated": false
+      },
+      "question": "check_csrf_middleware에 선언된 데코레이터를 코드에 적힌 순서대로 알려주세요.",
+      "baseline_output": "@register(Tags.security, deploy=True)  \ncheck_csrf_middleware  \nW003  \ndjango/core/checks/security/csrf.py  \ncheck_csrf_middleware  \n{\"text\":\"check_csrf_middleware\",\"sourceIds\":[\"Ef5ef058e35\"]}",
+      "trained_output": "{\"sourceIds\":[\"Ef5ef058e35\"],\"text\":\"- 중복을 제거한 데코레이터 표현식 수: 1개.\\n- 데코레이터 표현식: `register(Tags.security, deploy=True)`\\n- 작성된 순서이며 데코레이터의 실제 실행 효과는 단정하지 않습니다.\"}",
+      "baseline_found": 1,
+      "trained_found": 1,
+      "reference_total": 1,
+      "classification": "no_reference_coverage_regression",
+      "note": "기준 표현식 포함률 하락 없음. 자연어 답변 전체의 의미 검수 완료를 뜻하지 않음."
+    }
+  ],
+  "summary": {
+    "questions": 29,
+    "reference_expressions": 30,
+    "baseline_found": 29,
+    "trained_found": 27,
+    "reference_coverage_regressions": 3,
+    "baseline_escaping_artifact_cases": 1
+  }
+}

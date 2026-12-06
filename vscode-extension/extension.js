@@ -209,7 +209,7 @@ function activate(context) {
         hidden>‹</button>
 
 </main>
-      <section id="b-mode" hidden aria-label="KnitCode B 모드 구조 이해">
+      <section id="b-mode" hidden aria-label="KnitCode 전체 구조">
         <div class="b-hero"><div><h1>프로젝트 전체 구조</h1><p id="b-overview">분석 결과를 불러오는 중입니다.</p></div><div class="b-kpis"><div><strong id="b-stat-files">—</strong><small>파일</small></div><div><strong id="b-stat-groups">—</strong><small>구성 영역</small></div><div><strong id="b-stat-links">—</strong><small>영역 간 호출 관계</small></div></div></div>
         <div class="b-top">
           <section id="b-map-panel" class="b-map-panel" aria-label="아키텍처 지도"><div class="b-panel-heading"><div><h2>전체 아키텍처 · 기능별 그룹</h2><p>함수·클래스 단위 역할 후보와 근거가 있는 정적 호출 연결선</p></div><div class="b-toolbar"><label>보기 방식 <select id="b-view-style" aria-label="아키텍처 분류 기준"><option value="roles">역할 계층</option><option value="folders">실제 폴더</option></select></label><label><input id="b-show-tests" type="checkbox"> 테스트 포함</label><button id="b-reset">전체 보기</button><button id="maximize-b" type="button" class="graph-max-button" aria-pressed="false">최대화</button></div></div><div id="b-map-scroll" class="b-map-scroll"><div id="b-canvas" class="b-canvas"><svg id="b-links" role="img" aria-label="구성 영역 사이의 호출 관계"></svg><div id="b-group-grid" class="b-group-grid"></div></div></div><p class="b-legend" id="b-legend">영역을 누르면 구성 파일과 함수를 볼 수 있습니다.</p></section>

@@ -83,7 +83,7 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
   assert(await page.evaluate(()=>window.previewMessages.some(m=>m.type==='roleLocalPrepare')));
   await page.screenshot({path:path.join(output,'a-first-entry.png')});
   await page.locator('#mode-map').click();
-  await page.getByRole('button',{name:'기존 분석 근거·Git·호출 상세 보기',exact:true}).click();await page.waitForTimeout(60);assert(await page.locator('#layout').isVisible());
+  await page.getByRole('button',{name:'분석 근거·Git·호출 상세 보기',exact:true}).click();await page.waitForTimeout(60);assert(await page.locator('#layout').isVisible());
   if(process.env.KNITCODE_SUMMARY_STATE){
    const summary=JSON.parse(await fs.readFile(process.env.KNITCODE_SUMMARY_STATE));
    await page.evaluate(state=>{window.KnitMapBridge.openA(state.id);window.dispatchEvent(new MessageEvent('message',{data:state}));},summary);
@@ -228,7 +228,7 @@ const output=path.resolve(process.env.KNITCODE_MAP_OUTPUT||path.join(root,'out/u
    const followupEnd=Date.now()+180000;while(Date.now()<followupEnd){if(await page.locator('.chat-answer').count()>=2)break;await page.waitForTimeout(250);}
    assert.equal(await page.locator('.chat-answer').count(),2);
    await page.locator('#b-chat').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(output,'local-chat-light.png')});
-   const navigate=page.locator('.chat-source button').filter({hasText:'A 모드'}).last();if(await navigate.count()){await navigate.click();await until(()=>!document.getElementById('layout').hidden);}
+   const navigate=page.locator('.chat-source button').filter({hasText:'정밀 분석'}).last();if(await navigate.count()){await navigate.click();await until(()=>!document.getElementById('layout').hidden);}
    liveChat.dispose();await page.locator('#mode-map').click();
   }
   assert(await page.evaluate(()=>window.previewMessages.some(m=>m.type==='viewReady')),'Code Map must request a host snapshot after loading');

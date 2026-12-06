@@ -72,7 +72,7 @@ class CodeMap {
     this.stage.addEventListener('keydown',e=>{if(e.key==='Escape')this.clearSelection();});this.stage.tabIndex=0;
     this.canvas.addEventListener('pointerdown',()=>{this.cancelFlight();this.freeze();},{capture:true});
     this.canvas.addEventListener('wheel',()=>{this.cancelFlight();this.freeze();},{capture:true,passive:true});
-    this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.showError('그래픽 컨텍스트가 중단됐습니다. 지도 탭을 다시 열거나 기존 A/B 화면을 사용하세요.');},true);
+    this.canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();this.showError('그래픽 컨텍스트가 중단됐습니다. 지도 탭을 다시 열거나 정밀 분석·전체 구조 화면을 사용하세요.');},true);
   }
   setStatus(message){
     if(message.state==='error'){this.showError(message.text);return;}
@@ -243,7 +243,7 @@ class CodeMap {
     element('code','cm-signature',n.label+(n.navigation_metadata?.signature||''),this.detail);
     element('p','cm-file-path',`${n.file}:${n.lineno||1}`,this.detail);
     const badges=element('div','cm-relationship-counts',undefined,this.detail);element('span','caller',`${this.selectionSets.callers.size} callers`,badges);element('span','callee',`${this.selectionSets.callees.size} callees`,badges);
-    const actions=element('div','cm-detail-actions',undefined,this.detail);button('소스 열기 ↗','선택 함수 소스 열기',actions,()=>window.KnitMapBridge?.openCode(id),'cm-primary-button');button('A 모드 상세','기존 분석 근거·Git·호출 상세 보기',actions,()=>window.KnitMapBridge?.openA(id),'cm-button');
+    const actions=element('div','cm-detail-actions',undefined,this.detail);button('소스 열기 ↗','선택 함수 소스 열기',actions,()=>window.KnitMapBridge?.openCode(id),'cm-primary-button');button('정밀 분석에서 보기','분석 근거·Git·호출 상세 보기',actions,()=>window.KnitMapBridge?.openA(id),'cm-button');
     element('p','cm-evidence-note','정적 호출 후보 · 실제 실행 여부와 구분됩니다.',this.detail);
     this.sigma.refresh();
     const p=this.sigma.getNodeDisplayData(id);if(p)this.fly({x:p.x,y:p.y,ratio:.22,angle:0});
@@ -290,7 +290,7 @@ class CodeMap {
   }
   showTooltip(id){const n=this.model.nodes.get(id);if(!n)return;this.tooltip.replaceChildren();element('strong','',n.label,this.tooltip);element('small','',n.file,this.tooltip);this.tooltip.hidden=false;this.positionTooltip(id);}
   positionTooltip(id){if(!this.graph.hasNode(id))return;const p=this.sigma.graphToViewport(this.graph.getNodeAttributes(id));this.tooltip.style.left=`${Math.max(8,Math.min(this.stage.clientWidth-250,p.x+16))}px`;this.tooltip.style.top=`${Math.max(8,Math.min(this.stage.clientHeight-70,p.y-50))}px`;}
-  showError(message){this.loading.hidden=true;this.error.replaceChildren();element('strong','','지도를 표시할 수 없습니다.',this.error);element('p','',message,this.error);button('기존 A 모드 열기','기존 시각화로 돌아가기',this.error,()=>window.KnitMapBridge?.openA(this.selected||this.model?.nodes.keys().next().value));this.error.hidden=false;}
+  showError(message){this.loading.hidden=true;this.error.replaceChildren();element('strong','','지도를 표시할 수 없습니다.',this.error);element('p','',message,this.error);button('정밀 분석 열기','정밀 분석 화면으로 이동',this.error,()=>window.KnitMapBridge?.openA(this.selected||this.model?.nodes.keys().next().value));this.error.hidden=false;}
   dispose(){this.cancelFlight();this.freeze();this.sigma?.kill();this.sigma=null;this.resizeObserver?.disconnect();this.themeObserver?.disconnect();}
 }
 const root=$('code-map');

@@ -133,7 +133,7 @@
         const label=source.file?`${source.file}:${source.start||1}`:source.title;
         if(source.file){const b=node('button',label,ref);b.title=source.title+(source.truncated?' · 일부 발췌':'');b.addEventListener('click',()=>post({type:'chatOpen',requestId:data.requestId,sourceId:source.id}));}
         else node('span',label,ref);
-        if(source.nodeId){const b=node('button','A 모드 ↗',ref);b.addEventListener('click',()=>post({type:'chatNavigate',requestId:data.requestId,sourceId:source.id}));}
+        if(source.nodeId){const b=node('button','정밀 분석 ↗',ref);b.addEventListener('click',()=>post({type:'chatNavigate',requestId:data.requestId,sourceId:source.id}));}
       }
     }else node('small','인용 근거가 없는 모델 답변입니다. 코드와 대조해주세요.',pendingCard,'chat-muted');
     pendingCard=null;messages.scrollTop=messages.scrollHeight;

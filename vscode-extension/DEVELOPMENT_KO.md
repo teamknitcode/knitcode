@@ -1,6 +1,6 @@
 # KnitCode 실행·수정 안내
 
-채택한 Code Map·A/B 화면과 로컬 AI 대화를 팀원이 실행하고 수정하기 위한 안내입니다. 정적·동적 분석 엔진은 기존 구현을 사용합니다.
+채택한 코드맵·정밀 분석·전체 구조 화면과 로컬 AI 대화를 팀원이 실행하고 수정하기 위한 안내입니다. 정적·동적 분석 엔진은 기존 구현을 사용합니다.
 
 ## 설치해서 사용하기
 
@@ -36,12 +36,12 @@ code --extensionDevelopmentPath="$PWD/vscode-extension" /path/to/python-project
 | 지도 데이터 변환·검색·탐색 목록 | `src/code-map/model.mjs` |
 | 지도 스타일 | `media/code-map.css` |
 | 공통 레이아웃·테마·아이콘 | `media/workbench.css`, `media/workbench.js` |
-| A 모드 호출 흐름 | `media/map.js`, `media/map.css` |
-| B 모드 구조 탐색 | `media/bmode.js`, `media/bmode.css` |
+| 정밀 분석 호출 흐름 | `media/map.js`, `media/map.css` |
+| 전체 구조 탐색 | `media/bmode.js`, `media/bmode.css` |
 | 항목형 요약·대화 화면 | `media/natural_language/` |
 | 모델 선택·교체 규약 | `natural_language/model-gateway.js`, `model-adapters.js` |
 | 대화 맥락·요청 제어·Ollama 통신 | `natural_language/chat-context.js`, `chat-controller.js`, `ollama-chat.js` |
-| B 모드 계정 연결 | `natural_language/codex-chat.js`, `claude-chat.js` |
+| 전체 구조 계정 연결 | `natural_language/codex-chat.js`, `claude-chat.js` |
 
 위 경로는 `vscode-extension/` 기준입니다. **`media/code-map.js`는 생성 파일**입니다. `src/code-map/`을 수정한 뒤 `npm run build:map`으로 다시 생성하여 소스와 번들을 함께 커밋하세요. 반복 작업에는 `npm run watch:map`을 사용합니다. 수정 후 개발 창을 다시 로드하고 Code Map을 다시 여세요. 일반 JS/CSS는 번들링 없이 확장에 포함됩니다.
 
@@ -49,10 +49,10 @@ code --extensionDevelopmentPath="$PWD/vscode-extension" /path/to/python-project
 
 신뢰하는 프로젝트에서 **knitcode: Open Call Flow**를 열면 요약과 채팅 준비를 백그라운드에서 시작합니다. 다운로드 도중에도 코드 탐색과 정적 분석을 사용할 수 있습니다.
 
-- A 모드는 설치된 Python 3.11~3.13으로 전용 가상환경을 만들고 CodeT5와 한국어 번역 모델을 준비합니다. 인터프리터 위치는 `knitcodeStatic.localSetupPython`으로 지정할 수 있습니다.
-- B 모드는 설정된 루프백 주소에서 Ollama 서버를 확인합니다. 서버가 꺼져 있으면 기존 실행 파일을 찾아 시작합니다. 실행 파일도 없으면 확장 전역 저장소에 운영체제와 아키텍처에 맞는 공식 배포본을 내려받아 SHA-256을 확인하고 설치합니다. x64·ARM64 Windows, macOS, Linux 배포본을 지원합니다. 확장이 시작한 서버는 다른 창에서도 재사용할 수 있도록 백그라운드에서 실행됩니다.
+- 정밀 분석은 설치된 Python 3.11~3.13으로 전용 가상환경을 만들고 CodeT5와 한국어 번역 모델을 준비합니다. 인터프리터 위치는 `knitcodeStatic.localSetupPython`으로 지정할 수 있습니다.
+- 전체 구조는 설정된 루프백 주소에서 Ollama 서버를 확인합니다. 서버가 꺼져 있으면 기존 실행 파일을 찾아 시작합니다. 실행 파일도 없으면 확장 전역 저장소에 운영체제와 아키텍처에 맞는 공식 배포본을 내려받아 SHA-256을 확인하고 설치합니다. x64·ARM64 Windows, macOS, Linux 배포본을 지원합니다. 확장이 시작한 서버는 다른 창에서도 재사용할 수 있도록 백그라운드에서 실행됩니다.
 - 기본 주소는 `http://127.0.0.1:11434`, 모델은 `qwen3:8b`입니다. 서버에 모델이 없으면 자동으로 내려받습니다. VS Code 알림에서 진행률을 확인하거나 취소할 수 있습니다. 모델을 변경하려면 `knitcodeStatic.localChatModel`을 설정하세요.
-- B 모드의 **연결 확인**으로 로컬 채팅 준비를 다시 시도할 수 있습니다. **knitcode: Set Up Local Code Model**은 요약과 채팅 준비를 함께 실행합니다.
+- 전체 구조의 **연결 확인**으로 로컬 채팅 준비를 다시 시도할 수 있습니다. **knitcode: Set Up Local Code Model**은 요약과 채팅 준비를 함께 실행합니다.
 
 대화는 README, 정적 분석 결과, 선택 영역의 코드 일부와 최근 대화를 근거로 사용합니다. 전체 저장소나 동적 추적을 모두 읽는 기능은 아닙니다. 근거 링크는 소스 이동을 지원하지만 답변 내용의 정확성을 보증하지는 않습니다. 모델이 없어도 기본 탐색은 사용할 수 있습니다.
 
@@ -90,6 +90,6 @@ npm run test:ui:browser
 
 신뢰한 프로젝트에서 KnitCode를 실행하면 Codex와 Claude Code 실행 파일을 확인하고, 없는 도구는 선택 창 없이 공식 네이티브 설치 프로그램으로 설치합니다. Node.js/npm 설치는 필요하지 않습니다. 이미 사용할 수 있는 CLI나 Codex 공식 확장의 실행 파일이 있으면 재설치하지 않습니다.
 
-설치 상태·오류는 알림과 전용 설치 터미널에 표시됩니다. 완료 후 실행 파일을 다시 확인합니다. 실패하면 연결 확인 또는 로그인 버튼으로 재시도할 수 있습니다. 계정 로그인은 B 모드에서 별도로 진행합니다. 설치 중에도 기존 정적 코드 탐색은 계속 사용할 수 있습니다.
+설치 상태·오류는 알림과 전용 설치 터미널에 표시됩니다. 완료 후 실행 파일을 다시 확인합니다. 실패하면 연결 확인 또는 로그인 버튼으로 재시도할 수 있습니다. 계정 로그인은 전체 구조에서 별도로 진행합니다. 설치 중에도 기존 정적 코드 탐색은 계속 사용할 수 있습니다.
 
 공식 설치 안내: [Codex](https://github.com/openai/codex#installing-and-running-codex-cli) · [Claude Code](https://code.claude.com/docs/en/setup).

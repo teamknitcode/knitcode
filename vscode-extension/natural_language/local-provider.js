@@ -166,7 +166,7 @@ async function setup(vscode,context,requestedBackend,{background=false}={}) {
         if(r.code!==0)throw new Error('로컬 모델 설치 실패. 출력 로그를 확인하세요. Python 3.11~3.13 경로는 knitcodeStatic.localSetupPython에서 지정할 수 있습니다.');
       } finally{sub.dispose();}
     });
-    vscode.window.showInformationMessage('요약·번역 모델 설치 완료. A 모드에서 함수 요약 생성을 누르세요.');
+    vscode.window.showInformationMessage('요약·번역 모델 설치 완료. 정밀 분석에서 함수 요약 생성을 누르세요.');
   } catch(e){vscode.window.showErrorMessage(e.message);}
   finally{running=false;installing=false;installs.emit('change');}
 }

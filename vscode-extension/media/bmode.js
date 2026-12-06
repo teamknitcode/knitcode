@@ -588,7 +588,7 @@
         }
         const ctx = hint?.call_context;
         if (ctx && (ctx.inbound_files || ctx.outbound_files)) {
-          element('strong', '기존 A 그래프의 파일 간 호출 근거', exp);
+          element('strong', '정밀 분석의 파일 간 호출 근거', exp);
           element('p', `이 파일을 호출하는 다른 파일 ${ctx.inbound_files}개 · 이 파일에서 호출하는 다른 파일 ${ctx.outbound_files}개`, exp);
           const callRows = element('div', undefined, exp, 'b-related');
           for (const ex of (ctx.examples || []).slice(0, 4)) {

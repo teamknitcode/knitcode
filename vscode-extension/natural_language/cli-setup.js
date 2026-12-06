@@ -27,7 +27,7 @@ function createCliSetup(vscode,{provider,name,locate}){
     if(disposed)return false;
     if(code!==0)throw new Error(`${name} 자동 설치가 완료되지 않았습니다. 설치 터미널 오류를 확인하고 연결 확인 또는 로그인 버튼으로 다시 시도하세요.`);
     try{locate();}catch{throw new Error(`${name} 설치 후 실행 파일을 찾지 못했습니다. VS Code 재시작 후 다시 확인하세요.`);}
-    void vscode.window.showInformationMessage(`${name} 설치 완료. B 모드에서 계정 로그인을 진행하세요.`);
+    void vscode.window.showInformationMessage(`${name} 설치 완료. 전체 구조의 '프로젝트에 질문하기'에서 계정 로그인을 진행하세요.`);
     return true;
   }
   return{
